@@ -1,0 +1,65 @@
+// Ranking rules for the live page. These must match generate_bash_stats_site.py
+// (tests/live.test.mjs checks that they do).
+
+export function percent(wins, losses) {
+  const total = wins + losses;
+  if (!total) return 0;
+  const p = (wins / total) * 100;
+  // Python rounds exact halves to the even number (62.5 -> 62); do the same.
+  const low = Math.floor(p);
+  return p - low === 0.5 ? (low % 2 ? low + 1 : low) : Math.round(p);
+}
+
+// games: [{game, winners, losers}]
+// hiddenPeople / uncountedGames: Sets of names that are left out.
+export function rankings(games, hiddenPeople, uncountedGames, minGames) {
+  const totals = new Map();
+  const add = (name, won) => {
+    if (hiddenPeople.has(name)) return;
+    const t = totals.get(name) ?? { name, wins: 0, losses: 0 };
+    won ? t.wins++ : t.losses++;
+    totals.set(name, t);
+  };
+  for (const g of games) {
+    if (uncountedGames.has(g.game)) continue;
+    g.winners.forEach((n) => add(n, true));
+    g.losers.forEach((n) => add(n, false));
+  }
+  const rate = (t) => t.wins / (t.wins + t.losses);
+  const played = (t) => t.wins + t.losses;
+  const sorted = [...totals.values()].sort((a, b) => {
+    if (rate(a) !== rate(b)) return rate(b) - rate(a);
+    // Ties: more games is better at 50% and up, fewer is better below.
+    const more = played(b) - played(a);
+    if (more) return rate(a) >= 0.5 ? more : -more;
+    return a.name < b.name ? -1 : 1;
+  });
+  return {
+    ranked: sorted.filter((t) => played(t) >= minGames),
+    unranked: sorted.filter((t) => played(t) < minGames),
+  };
+}
+
+// Returns a message to show, or "" if the result is fine to submit.
+export function resultProblem({ game, winners, losers, score }) {
+  if (!game) return "Pick a game.";
+  if (!winners.length) return "Pick at least one winner.";
+  if (!losers.length) return "Pick at least one loser.";
+  if (winners.some((n) => losers.includes(n))) return "Someone is on both teams.";
+  if (score && !/^\d+(\s*-\s*\d+)+$/.test(score)) return "Score should look like 21-15.";
+  return "";
+}
+
+// Finds the same result entered in the last 10 minutes, since both teams
+// may record the same game.
+export function likelyDuplicate(result, entries, now) {
+  const same = (a, b) => [...a].sort().join() === [...b].sort().join();
+  return entries.find((e) => e.game === result.game
+    && now - Date.parse(e.at) < 10 * 60 * 1000
+    && same(e.winners, result.winners) && same(e.losers, result.losers));
+}
+
+// Tidies a typed name. Commas separate names in games.csv, so they can't be used.
+export function cleanName(text) {
+  return text.replace(/,/g, " ").replace(/\s+/g, " ").trim().slice(0, 30);
+}
