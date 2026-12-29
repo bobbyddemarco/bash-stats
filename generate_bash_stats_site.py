@@ -25,6 +25,7 @@ WHAT IT PRODUCES (all in --outdir):
     - allGames.html         (raw, unfiltered table of every game ever played)
     - bashPictures.html     (links to each year's photo album, from PICTURES)
     - style.css             (shared stylesheet used by every page)
+    - live.html + helpers   (live entry demo, built from live/; not in the menu)
 
 HOW TO ADD THINGS:
     - New game results: add rows to data/games.csv.
@@ -41,7 +42,6 @@ HOW TO ADD THINGS:
     a date.
 
 TODO:
-    - Add a minimum number of games played to be included in the overall rankings 
     - Send to everyone to check out
     - Add a way for people to enter in the results of their games in real time and have the site update automatically (maybe a Google Form that writes to the CSV, then a GitHub Action that runs this script and pushes the changes to GitHub Pages)
 
@@ -49,8 +49,10 @@ TODO:
 
 import argparse
 import csv
+import json
 import os
 import re
+import shutil
 import sys
 from collections import defaultdict
 from difflib import get_close_matches
@@ -60,6 +62,10 @@ from difflib import get_close_matches
 # ---------------------------------------------------------------------------
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+LIVE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "live")
+
+# Games someone needs before they get a place in the overall rankings.
+MIN_RANKED_GAMES = 10
 
 # Footer years: the first Summer Bash, and the first year stats were kept.
 FIRST_YEAR = 2009
@@ -111,7 +117,7 @@ def load_list(csv_path, flag, page_suffix):
     Returns {name: (display name, page filename, included?)}."""
     result = {}
     pages = {"index.html", "bashStatsNames.html", "bashGamesSportsList.html",
-             "allGames.html", "bashPictures.html"}
+             "allGames.html", "bashPictures.html", "live.html"}
     for r in load_rows(csv_path):
         name = (r["Name"] or "").strip()
         if not name:
@@ -241,7 +247,7 @@ PAGE_TEMPLATE = """<!DOCTYPE html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
   <link rel="stylesheet" href="{base}style.css">
-</head>
+{head}</head>
 <body>
 {nav}
 {body}
@@ -252,8 +258,8 @@ PAGE_TEMPLATE = """<!DOCTYPE html>
 """
 
 
-def render_page(title, body_html):
-    return PAGE_TEMPLATE.format(title=title, base=BASE_URL, nav=NAV_HTML, body=body_html,
+def render_page(title, body_html, head=""):
+    return PAGE_TEMPLATE.format(title=title, base=BASE_URL, nav=NAV_HTML, body=body_html, head=head,
                                 first_year=FIRST_YEAR, stats_year=STATS_YEAR)
 
 
@@ -319,16 +325,33 @@ MEDALS = {0: "\U0001F947", 1: "\U0001F948", 2: "\U0001F949"}
 
 
 def render_overall_page(slug_for_person, overall):
-    rows_html = ""
-    for i, (p, w, l, pc) in enumerate(overall):
+    def row(rank_cell, entry, row_class=""):
+        p, w, l, pc = entry
         pdisplay, pslug = slug_for_person(p)
-        rank_cell = MEDALS.get(i, str(i + 1))
-        row_class = ' class="top3"' if i < 3 else ""
-        rows_html += (
+        return (
             f"      <tr{row_class}><td>{rank_cell}</td>"
             f"<td><a href=\"{BASE_URL}{pslug}\">{pdisplay}</a></td>"
             f"<td>{w}-{l}</td><td>{round(pc*100)}%</td></tr>\n"
         )
+
+    ranked = [e for e in overall if e[1] + e[2] >= MIN_RANKED_GAMES]
+    unranked = [e for e in overall if e[1] + e[2] < MIN_RANKED_GAMES]
+    rows_html = "".join(
+        row(MEDALS.get(i, str(i + 1)), e, ' class="top3"' if i < 3 else "")
+        for i, e in enumerate(ranked))
+    unranked_html = ""
+    if unranked:
+        unranked_html = f"""
+  <h2>Unranked</h2>
+  <p>Fewer than {MIN_RANKED_GAMES} games played</p>
+  <table>
+    <thead>
+      <tr><th>#</th><th>Name</th><th>Record</th><th>Win %</th></tr>
+    </thead>
+    <tbody>
+{"".join(row("&ndash;", e) for e in unranked)}    </tbody>
+  </table>
+"""
     body = f"""  <hgroup>
     <h1>Overall rankings</h1>
     <p>All games and sports combined</p>
@@ -341,7 +364,7 @@ def render_overall_page(slug_for_person, overall):
     <tbody>
 {rows_html}    </tbody>
   </table>
-"""
+{unranked_html}"""
     return render_page("Bash Stats — Overall Rankings", body)
 
 
@@ -410,6 +433,28 @@ def render_pictures_page():
   </table>
 """
     return render_page("Bash Stats — Pictures", body)
+
+
+def write_live_page(outdir, rows, people, games):
+    """Live entry page: its files from live/, plus the data it starts from."""
+    with open(os.path.join(LIVE_DIR, "live.html"), encoding="utf-8") as f:
+        body = f.read()
+    head = (f'  <meta name="robots" content="noindex">\n'
+            f'  <link rel="stylesheet" href="{BASE_URL}live.css">\n'
+            f'  <script type="module" src="{BASE_URL}live.js"></script>\n')
+    with open(os.path.join(outdir, "live.html"), "w") as f:
+        f.write(render_page("Bash Stats — Enter a Result", body, head))
+    for name in ("live.css", "live.js", "liveStats.js", "demoStore.js"):
+        shutil.copyfile(os.path.join(LIVE_DIR, name), os.path.join(outdir, name))
+    data = {
+        "minGames": MIN_RANKED_GAMES,
+        "people": [{"name": n, "show": p[2]} for n, p in people.items()],
+        "games": [{"name": n, "label": g[0], "counts": g[2]} for n, g in games.items()],
+        "results": [[r["Game"].strip(), team(r["Winning Team"]), team(r["Losing Team"])]
+                    for r in rows],
+    }
+    with open(os.path.join(outdir, "liveData.json"), "w") as f:
+        json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
 
 
 STYLE_CSS = """body { max-width: 900px; margin: 0 auto; padding: 1rem; }
@@ -502,6 +547,9 @@ def main():
     html = render_pictures_page()
     with open(os.path.join(args.outdir, "bashPictures.html"), "w") as f:
         f.write(html)
+
+    print("Generating live entry page...")
+    write_live_page(args.outdir, rows, people, games)
 
     with open(os.path.join(args.outdir, "style.css"), "w") as f:
         f.write(STYLE_CSS)

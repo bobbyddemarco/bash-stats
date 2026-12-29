@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Bash Stats — Enter a Result</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <link rel="stylesheet" href="https://bobbyddemarco.github.io/bash-stats/style.css">
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="https://bobbyddemarco.github.io/bash-stats/live.css">
+  <script type="module" src="https://bobbyddemarco.github.io/bash-stats/live.js"></script>
+</head>
+<body>
+  <nav class="bash-nav">
+    <ul>
+      <li><strong>Bobby's Summer Bash</strong></li>
+    </ul>
+    <ul>
+      <li><a href="https://bobbyddemarco.github.io/bash-stats/bashStatsNames.html">Overall Stats</a></li>
+      <li><a href="https://bobbyddemarco.github.io/bash-stats/bashGamesSportsList.html">Games / Sports</a></li>
+      <li><a href="https://bobbyddemarco.github.io/bash-stats/bashPictures.html">Pictures</a></li>
+      <li><a href="https://bobbyddemarco.github.io/bash-stats/allGames.html">All Games</a></li>
+    </ul>
+  </nav>
+
+  <hgroup>
+    <h1>Enter a result</h1>
+    <p>Live entry preview</p>
+  </hgroup>
+
+  <p class="demo-note"><strong>This is a demo.</strong> What you enter stays on this device
+    and never touches the real stats. The party code is <strong>demo</strong>.</p>
+
+  <p id="loading">Loading... If this doesn't go away, refresh the page.</p>
+
+  <div id="app" hidden>
+    <article id="join">
+      <form id="joinForm">
+        <label>Party code <input id="code" autocomplete="off" autocapitalize="none" required></label>
+        <label>Who are you? <select id="who"></select></label>
+        <p id="joinMessage" role="alert"></p>
+        <button type="submit">Join</button>
+      </form>
+    </article>
+
+    <article id="enter">
+      <p>Hi, <strong id="meName"></strong>!
+        <button type="button" class="link" id="switch">Not you?</button></p>
+      <form id="resultForm">
+        <label>Game <select id="game"></select></label>
+        <p><strong>Who won?</strong> <span id="winnerCount"></span></p>
+        <div id="winners" class="chips" role="group" aria-label="Winners"></div>
+        <p><strong>Who lost?</strong> <span id="loserCount"></span></p>
+        <div id="losers" class="chips" role="group" aria-label="Losers"></div>
+        <label>Score, winner first (optional)
+          <input id="score" placeholder="21-15" autocomplete="off" maxlength="40"></label>
+        <label>Notes (optional) <input id="notes" autocomplete="off" maxlength="120"></label>
+        <button type="submit">Submit result</button>
+        <p id="message" role="status"></p>
+      </form>
+    </article>
+
+    <h2>Latest results</h2>
+    <ul id="results"></ul>
+
+    <h2>Live rankings</h2>
+    <p>All years plus anything entered here. A dash means not enough games to be ranked yet.</p>
+    <table>
+      <thead><tr><th>#</th><th>Name</th><th>Record</th><th>Win %</th></tr></thead>
+      <tbody id="rankings"></tbody>
+    </table>
+
+    <button type="button" class="secondary outline" id="reset">Clear the demo</button>
+  </div>
+
+
+  <footer>
+    <small>Bobby's Summer Bash &middot; Est. 2009 &middot; Stats Era Est. 2022</small>  </footer>
+</body>
+</html>
