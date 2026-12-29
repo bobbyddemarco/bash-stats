@@ -2,13 +2,19 @@
 """
 generate_bash_stats_site.py
 
-Regenerates the entire "Bobby's Summer Bash" stats website from a raw
-games CSV. Run this once a year after adding the new games to the CSV,
-upload the contents of the output folder to your S3 bucket, and you're
-done.
+Regenerates the entire "Bobby's Summer Bash" stats website from the files
+in data/. When a change to data/ or this script reaches the main branch,
+GitHub runs this automatically and publishes the result
+(see .github/workflows/site.yml), so you don't have to run it yourself.
 
 USAGE:
-    python3 generate_bash_stats_site.py rawGames.csv --outdir docs
+    python3 generate_bash_stats_site.py            # rebuild docs/
+    python3 generate_bash_stats_site.py --check    # only check the data
+
+DATA FILES:
+    - data/games.csv       every game ever played, one row per game
+    - data/people.csv      everyone who can appear in games.csv
+    - data/game_types.csv  every game/sport that can appear in games.csv
 
 WHAT IT PRODUCES (all in --outdir):
     - one <person>StatsAllTime.html per person
@@ -20,25 +26,19 @@ WHAT IT PRODUCES (all in --outdir):
     - bashPictures.html     (links to each year's photo album, from PICTURES)
     - style.css             (shared stylesheet used by every page)
 
-HOW TO EXTEND FOR NEXT YEAR:
-    1. Add new rows to the CSV as usual.
-    2. If a NEW person or NEW game/sport shows up that has never been
-       played before, this script will auto-generate a reasonable slug
-       for them (see slugify()) and print a warning. Check the warning,
-       and if you want a different display name or filename than the
-       auto-generated one, add an entry to PERSON_OVERRIDES or
-       GAME_OVERRIDES below.
-    3. Re-run the script. It regenerates every page from scratch, so it's
-       always safe to re-run.
+HOW TO ADD THINGS:
+    - New game results: add rows to data/games.csv.
+    - New person: add a row to data/people.csv. "Show Stats" = no hides
+      someone who only filled out teams (like Julie); their teammates
+      still get full credit. "Page" is optional.
+    - New game/sport: add a row to data/game_types.csv. "Counts" = no
+      leaves it out of everyone's record (like Thumb Wrestle).
+      "Display Name" and "Page" are optional.
+    - New photo album: add a line to PICTURES below.
 
-CONFIG YOU MAY WANT TO TOUCH EACH YEAR:
-    - PICTURES: add a line with the new year's photo album link.
-    - EXCLUDE_GAMES: games that happened but shouldn't count (like the
-      Thumb Wrestle one-off).
-    - EXCLUDE_PEOPLE: people who only played to fill out teams and don't
-      want individual stats tracked (like Julie). NOTE: excluding a
-      person only hides THEIR stats -- their teammates still get full
-      credit for the win/loss, since the game still happened.
+    The script stops without changing the site if it finds a problem in the
+    data, such as an unknown name or a score that a spreadsheet turned into
+    a date.
 
 TODO:
     - Add a minimum number of games played to be included in the overall rankings 
@@ -51,18 +51,15 @@ import argparse
 import csv
 import os
 import re
+import sys
 from collections import defaultdict
+from difflib import get_close_matches
 
 # ---------------------------------------------------------------------------
-# CONFIG -- edit this section as your group's games/roster change over time
+# CONFIG -- people and games live in data/, not here
 # ---------------------------------------------------------------------------
 
-# Games that were played but shouldn't count toward anyone's record.
-EXCLUDE_GAMES = {"Thumb Wrestle"}
-
-# People who should never appear in the stats output. Their teammates
-# still get credit for games they played together.
-EXCLUDE_PEOPLE = {"Julie"}
+DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 
 # Footer years: the first Summer Bash, and the first year stats were kept.
 FIRST_YEAR = 2009
@@ -85,49 +82,13 @@ BASE_URL = "https://bobbyddemarco.github.io/bash-stats/"
 if not BASE_URL.endswith("/"):
     BASE_URL += "/"
 
-# Manual overrides for game display name / filename slug, keyed by the
-# exact "Game" value as it appears in the CSV. Use this when the
-# auto-generated slug (see slugify()) isn't what you want -- e.g. the
-# CSV says "Magic Cards" but you want the page to say "Magic" and live
-# at magic.html, or a name needs a hyphenated slug like "Billiards - 9 Ball".
-GAME_OVERRIDES = {
-    "Magic Cards": ("Magic", "magic.html"),
-    "Billiards - 9 Ball": ("Billiards - 9 Ball", "billiards-9-ball.html"),
-    "Liars Dice": ("Liar's Dice", "liarsDice.html"),
-}
-
-# Manual overrides for person display name / filename slug, keyed by the
-# exact name as it appears in the CSV (winning/losing team columns).
-PERSON_OVERRIDES = {
-    # Filename predates using "Kevin B" everywhere; kept so old links work.
-    "Kevin B": ("Kevin B", "kevinStatsAllTime.html"),
-}
-
-# Games/people already in the CSV as of this script's last update, using
-# the plain auto-generated slug (no override needed). Anyone/anything in
-# here is treated as "already known" so the pipeline won't warn about
-# them every year -- only genuinely NEW names trigger a warning. When you
-# see a "[new game]" or "[new person]" warning and you're happy with the
-# auto-generated slug, add that name to the matching set below so it
-# stops warning on future runs.
-KNOWN_GAMES = {
-    "Cornhole", "Wiffleball", "Spikeball", "Billiards", "Table Hockey",
-    "Volleyball", "Polish Horseshoes", "Kan Jam", "Triathalon",
-    "Beer Ball", "Badminton", "Chameleon", "Wingspan", "Flip Cup",
-    "Smash Net",
-}
-KNOWN_PEOPLE = {
-    "Bobby", "Jorge", "John", "Ari", "Scott", "Steve", "Impalli", "Mike G",
-    "Nick", "Tommy", "Ralph", "Mike A", "Mike K", "Joe", "Erik",
-}
-
 # ---------------------------------------------------------------------------
 # SLUG GENERATION -- shouldn't need to touch this
 # ---------------------------------------------------------------------------
 
 def slugify_camel(name: str) -> str:
-    """Turn 'Table Hockey' into 'tableHockey'. Used as the default slug
-    for any game/person not listed in the OVERRIDES dicts above."""
+    """Turn 'Table Hockey' into 'tableHockey'. Used as the filename for any
+    game/person without a Page in the data files."""
     words = re.findall(r"[A-Za-z0-9]+", name)
     if not words:
         return "unknown"
@@ -136,42 +97,77 @@ def slugify_camel(name: str) -> str:
     return first + rest
 
 
-def get_game_display_and_slug(game, seen_warnings):
-    if game in GAME_OVERRIDES:
-        return GAME_OVERRIDES[game]
-    slug = slugify_camel(game) + ".html"
-    if game not in KNOWN_GAMES and game not in seen_warnings:
-        print("  [NEW GAME] " + repr(game) + " hasn't been seen before -- "
-              "auto-generated slug " + repr(slug) + ". If that looks "
-              "right, add it to KNOWN_GAMES. Otherwise add an entry to "
-              "GAME_OVERRIDES.")
-        seen_warnings.add(game)
-    return (game, slug)
-
-
-def get_person_display_and_slug(person, seen_warnings):
-    if person in PERSON_OVERRIDES:
-        return PERSON_OVERRIDES[person]
-    slug = slugify_camel(person) + "StatsAllTime.html"
-    if person not in KNOWN_PEOPLE and person not in seen_warnings:
-        print("  [NEW PERSON] " + repr(person) + " hasn't been seen before "
-              "-- auto-generated slug " + repr(slug) + ". If that looks "
-              "right, add it to KNOWN_PEOPLE. Otherwise add an entry to "
-              "PERSON_OVERRIDES.")
-        seen_warnings.add(person)
-    return (person, slug)
-
-
 # ---------------------------------------------------------------------------
 # DATA LOADING + STATS
 # ---------------------------------------------------------------------------
 
 def load_rows(csv_path):
-    with open(csv_path, encoding="utf-8-sig") as f:
+    with open(csv_path, encoding="utf-8-sig", newline="") as f:
         return list(csv.DictReader(f))
 
 
-def compute_stats(rows):
+def load_list(csv_path, flag, page_suffix):
+    """Read people.csv or game_types.csv.
+    Returns {name: (display name, page filename, included?)}."""
+    result = {}
+    pages = {"index.html", "bashStatsNames.html", "bashGamesSportsList.html",
+             "allGames.html", "bashPictures.html"}
+    for r in load_rows(csv_path):
+        name = (r["Name"] or "").strip()
+        if not name:
+            continue
+        included = (r[flag] or "").strip().lower()
+        if included not in ("yes", "no"):
+            raise ValueError(f"{csv_path}: {name}: '{flag}' must be yes or no")
+        page = (r["Page"] or "").strip() or slugify_camel(name) + page_suffix
+        if name in result:
+            raise ValueError(f"{csv_path}: {name} is listed twice")
+        if page in pages:
+            raise ValueError(f"{csv_path}: {name}: page {page} is already used")
+        pages.add(page)
+        result[name] = ((r.get("Display Name") or "").strip() or name, page, included == "yes")
+    return result
+
+
+def team(value):
+    return [x.strip() for x in (value or "").split(",") if x.strip()]
+
+
+def find_problems(rows, people, games):
+    """Return a list of plain-English problems found in the games data."""
+    problems = []
+
+    def check_known(where, name, known, filename):
+        if name not in known:
+            guess = get_close_matches(name, known, n=1)
+            hint = f" Did you mean {guess[0]!r}?" if guess else ""
+            problems.append(f"{where}: {name!r} is not in data/{filename}.{hint}")
+
+    for i, r in enumerate(rows, start=2):  # row 1 is the header
+        where = f"games.csv row {i}"
+        year, time = (r["Year"] or "").strip(), (r["Time"] or "").strip()
+        score = (r["Score"] or "").strip()
+        winners, losers = team(r["Winning Team"]), team(r["Losing Team"])
+        if not re.fullmatch(r"20\d\d", year):
+            problems.append(f"{where}: year {year!r} is not a 4-digit year")
+        if not re.fullmatch(r"([01]?\d|2[0-3]):[0-5]\d", time):
+            problems.append(f"{where}: time {time!r} should look like 14:05")
+        if score and not re.fullmatch(r"\d+(\s*-\s*\d+)+", score):
+            problems.append(f"{where}: score {score!r} should look like 21-15 "
+                            "(spreadsheets can turn scores into dates)")
+        check_known(where, (r["Game"] or "").strip(), games, "game_types.csv")
+        if not winners or not losers:
+            problems.append(f"{where}: needs at least one winner and one loser")
+        for name in winners + losers:
+            check_known(where, name, people, "people.csv")
+        for name in sorted({n for n in winners + losers if (winners + losers).count(n) > 1}):
+            problems.append(f"{where}: {name!r} is listed more than once")
+        if None in r:
+            problems.append(f"{where}: too many columns")
+    return problems
+
+
+def compute_stats(rows, people, games):
     """Returns (pg, person_total, game_person, person_years, game_years)."""
     pg = defaultdict(lambda: [0, 0])                      # (person, game) -> [W, L]
     person_total = defaultdict(lambda: [0, 0])             # person -> [W, L]
@@ -181,21 +177,21 @@ def compute_stats(rows):
 
     for r in rows:
         game = r["Game"].strip()
-        if game in EXCLUDE_GAMES:
+        if not games[game][2]:
             continue
         year = int(r["Year"])
-        winners = [x.strip() for x in r["Winning Team"].split(",") if x.strip()]
-        losers = [x.strip() for x in r["Losing Team"].split(",") if x.strip()]
+        winners = team(r["Winning Team"])
+        losers = team(r["Losing Team"])
         game_years[game].add(year)
         for w in winners:
-            if w in EXCLUDE_PEOPLE:
+            if not people[w][2]:
                 continue
             pg[(w, game)][0] += 1
             person_total[w][0] += 1
             game_person[game][w][0] += 1
             person_years[w].add(year)
         for l in losers:
-            if l in EXCLUDE_PEOPLE:
+            if not people[l][2]:
                 continue
             pg[(l, game)][1] += 1
             person_total[l][1] += 1
@@ -427,19 +423,30 @@ table td:first-child, table th:first-child { text-align: left; }
 # ---------------------------------------------------------------------------
 
 def main():
-    parser = argparse.ArgumentParser(description="Regenerate the Bash Stats site from a CSV.")
-    parser.add_argument("csv_path", help="Path to the raw games CSV")
-    parser.add_argument("--outdir", default="docs", help="Output directory (default: site)")
+    parser = argparse.ArgumentParser(description="Regenerate the Bash Stats site from data/.")
+    parser.add_argument("--outdir", default="docs", help="Output directory (default: docs)")
+    parser.add_argument("--check", action="store_true", help="Check the data without building")
     args = parser.parse_args()
 
-    rows = load_rows(args.csv_path)
-    pg, person_total, game_person, person_years, game_years = compute_stats(rows)
+    try:
+        people = load_list(os.path.join(DATA_DIR, "people.csv"), "Show Stats", "StatsAllTime.html")
+        games = load_list(os.path.join(DATA_DIR, "game_types.csv"), "Counts", ".html")
+    except ValueError as e:
+        sys.exit(str(e))
+    rows = load_rows(os.path.join(DATA_DIR, "games.csv"))
+    problems = find_problems(rows, people, games)
+    if problems:
+        sys.exit("Site not built. Fix these first:\n  " + "\n  ".join(problems))
+    print(f"Data looks good: {len(rows)} games.")
+    if args.check:
+        return
+
+    pg, person_total, game_person, person_years, game_years = compute_stats(rows, people, games)
 
     os.makedirs(args.outdir, exist_ok=True)
 
-    game_warned, person_warned = set(), set()
-    slug_for_game = lambda g: get_game_display_and_slug(g, game_warned)
-    slug_for_person = lambda p: get_person_display_and_slug(p, person_warned)
+    slug_for_game = lambda g: games[g][:2]
+    slug_for_person = lambda p: people[p][:2]
 
     print("Generating person pages...")
     for person in sorted(set(p for (p, g) in pg)):
