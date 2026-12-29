@@ -6,8 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import generate_bash_stats_site as site
 
 PEOPLE = {n: (n, n + ".html", n != "Julie") for n in ("Bobby", "Tommy", "Kevin B", "Julie")}
-GAMES = {"Cornhole": ("Cornhole", "cornhole.html", True),
-         "Thumb Wrestle": ("Thumb Wrestle", "thumbWrestle.html", False)}
+GAMES = {"Cornhole": ("Cornhole", "cornhole.html", True)}
 
 
 def row(**changes):
@@ -43,9 +42,9 @@ class FindProblems(unittest.TestCase):
 
 
 class ComputeStats(unittest.TestCase):
-    def test_hidden_people_and_uncounted_games(self):
-        rows = [row(**{"Winning Team": "Bobby, Julie"}), row(Game="Thumb Wrestle")]
-        totals = site.compute_stats(rows, PEOPLE, GAMES)[1]
+    def test_hidden_people(self):
+        rows = [row(**{"Winning Team": "Bobby, Julie"})]
+        totals = site.compute_stats(rows, PEOPLE)[1]
         self.assertEqual(dict(totals), {"Bobby": [1, 0], "Tommy": [0, 1]})
 
 
