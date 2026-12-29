@@ -380,12 +380,14 @@ def render_all_games_page(rows):
     <p>Complete unfiltered history, every game ever played</p>
   </hgroup>
 
+  <div class="overflow-auto">
   <table>
     <thead>
 {thead}    </thead>
     <tbody>
 {body_rows}    </tbody>
   </table>
+  </div>
 """
     return render_page("Bash Stats — All Games", body)
 
@@ -412,6 +414,13 @@ def render_pictures_page():
 
 STYLE_CSS = """body { max-width: 900px; margin: 0 auto; padding: 1rem; }
 nav.bash-nav ul { gap: 1.5rem; }
+@media (max-width: 700px) {
+  nav.bash-nav { flex-direction: column; align-items: flex-start; margin-bottom: 1rem; }
+  nav.bash-nav ul { flex-wrap: wrap; gap: 0 1.25rem; margin: 0; }
+  nav.bash-nav li { padding: 0; }
+  nav.bash-nav li a { margin: 0; padding-inline: 0; }
+  table td, table th { padding-inline: 0.5rem; }
+}
 tr.top3 td { background: var(--pico-mark-background-color); }
 table td, table th { text-align: center; }
 table td:first-child, table th:first-child { text-align: left; }
