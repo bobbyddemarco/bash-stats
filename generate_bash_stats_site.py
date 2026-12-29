@@ -17,6 +17,7 @@ WHAT IT PRODUCES (all in --outdir):
     - index.html            (identical copy of the above, the site homepage)
     - bashGamesSportsList.html (index of every game/sport)
     - allGames.html         (raw, unfiltered table of every game ever played)
+    - bashPictures.html     (links to each year's photo album, from PICTURES)
     - style.css             (shared stylesheet used by every page)
 
 HOW TO EXTEND FOR NEXT YEAR:
@@ -31,6 +32,7 @@ HOW TO EXTEND FOR NEXT YEAR:
        always safe to re-run.
 
 CONFIG YOU MAY WANT TO TOUCH EACH YEAR:
+    - PICTURES: add a line with the new year's photo album link.
     - EXCLUDE_GAMES: games that happened but shouldn't count (like the
       Thumb Wrestle one-off).
     - EXCLUDE_PEOPLE: people who only played to fill out teams and don't
@@ -40,12 +42,8 @@ CONFIG YOU MAY WANT TO TOUCH EACH YEAR:
 
 TODO:
     - Add a minimum number of games played to be included in the overall rankings 
-    - Update with 2026 data
     - Send to everyone to check out
-    - Fix the Kevin vs. Kevin B issue
-    - Get this script to generate the bashPictures.html page too, or at least copy it from a source folder
     - Add a way for people to enter in the results of their games in real time and have the site update automatically (maybe a Google Form that writes to the CSV, then a GitHub Action that runs this script and pushes the changes to GitHub Pages)
-    - Instead of showing like 2022-2024, show the actual years played (e.g. 2022, 2023, 2024) in the person and game pages
 
     """
 
@@ -69,6 +67,12 @@ EXCLUDE_PEOPLE = {"Julie"}
 # Footer years: the first Summer Bash, and the first year stats were kept.
 FIRST_YEAR = 2009
 STATS_YEAR = 2022
+
+# Photo albums shown on the Pictures page: (year, link text, URL).
+PICTURES = [
+    (2023, "Saturday August 12, 2023",
+     "https://drive.google.com/drive/folders/1JDYeij3OtU-3cq_du39yR9L5xE7Wfx7a"),
+]
 
 # Base URL of the published site. All internal links and the stylesheet
 # link are built from this. For GitHub Pages project sites it's
@@ -95,7 +99,8 @@ GAME_OVERRIDES = {
 # Manual overrides for person display name / filename slug, keyed by the
 # exact name as it appears in the CSV (winning/losing team columns).
 PERSON_OVERRIDES = {
-    "Kevin B": ("Kevin", "kevinStatsAllTime.html"),
+    # Filename predates using "Kevin B" everywhere; kept so old links work.
+    "Kevin B": ("Kevin B", "kevinStatsAllTime.html"),
 }
 
 # Games/people already in the CSV as of this script's last update, using
@@ -255,7 +260,13 @@ def render_page(title, body_html):
     return PAGE_TEMPLATE.format(title=title, base=BASE_URL, nav=NAV_HTML, body=body_html,
                                 first_year=FIRST_YEAR, stats_year=STATS_YEAR)
 
-def render_person_page(display, slug_for_game, entries, tot_w, tot_l, yr_min, yr_max):
+
+def format_years(years):
+    """Turn {2024, 2022} into '2022, 2024'."""
+    return ", ".join(str(y) for y in sorted(years))
+
+
+def render_person_page(display, slug_for_game, entries, tot_w, tot_l, years):
     rows_html = ""
     for g, w, l, p in entries:
         gdisplay, gslug = slug_for_game(g)
@@ -266,7 +277,7 @@ def render_person_page(display, slug_for_game, entries, tot_w, tot_l, yr_min, yr
     tot_pct = pct(tot_w, tot_l)
     body = f"""  <hgroup>
     <h1>{display}</h1>
-    <p>{yr_min} - {yr_max}</p>
+    <p>{format_years(years)}</p>
   </hgroup>
 
   <table>
@@ -284,7 +295,7 @@ def render_person_page(display, slug_for_game, entries, tot_w, tot_l, yr_min, yr
     return render_page(f"Bash Stats — {display}", body)
 
 
-def render_game_page(display, slug_for_person, entries, yr_min, yr_max):
+def render_game_page(display, slug_for_person, entries, years):
     rows_html = ""
     for p2, w, l, pc in entries:
         pdisplay, pslug = slug_for_person(p2)
@@ -294,7 +305,7 @@ def render_game_page(display, slug_for_person, entries, yr_min, yr_max):
         )
     body = f"""  <hgroup>
     <h1>{display}</h1>
-    <p>{yr_min} - {yr_max}</p>
+    <p>{format_years(years)}</p>
   </hgroup>
 
   <table>
@@ -383,6 +394,26 @@ def render_all_games_page(rows):
     return render_page("Bash Stats — All Games", body)
 
 
+def render_pictures_page():
+    rows_html = ""
+    for year, text, url in sorted(PICTURES, reverse=True):
+        rows_html += f"      <tr><td>{year}</td><td><a href=\"{url}\">{text}</a></td></tr>\n"
+    body = f"""  <hgroup>
+    <h1>Pictures</h1>
+    <p>Photo albums by year</p>
+  </hgroup>
+
+  <table>
+    <thead>
+      <tr><th>Year</th><th>Album</th></tr>
+    </thead>
+    <tbody>
+{rows_html}    </tbody>
+  </table>
+"""
+    return render_page("Bash Stats — Pictures", body)
+
+
 STYLE_CSS = """body { max-width: 900px; margin: 0 auto; padding: 1rem; }
 nav.bash-nav ul { gap: 1.5rem; }
 tr.top3 td { background: var(--pico-mark-background-color); }
@@ -416,8 +447,7 @@ def main():
         entries = [(g, w, l, pct(w, l)) for (p, g), (w, l) in pg.items() if p == person]
         entries.sort(key=lambda x: sort_key(x[0], x[1], x[2]))
         tot_w, tot_l = person_total[person]
-        yr_min, yr_max = min(person_years[person]), max(person_years[person])
-        html = render_person_page(display, slug_for_game, entries, tot_w, tot_l, yr_min, yr_max)
+        html = render_person_page(display, slug_for_game, entries, tot_w, tot_l, person_years[person])
         with open(os.path.join(args.outdir, slug), "w") as f:
             f.write(html)
 
@@ -426,8 +456,7 @@ def main():
         display, slug = slug_for_game(game)
         entries = [(p2, w, l, pct(w, l)) for p2, (w, l) in game_person[game].items()]
         entries.sort(key=lambda x: sort_key(x[0], x[1], x[2]))
-        yr_min, yr_max = min(game_years[game]), max(game_years[game])
-        html = render_game_page(display, slug_for_person, entries, yr_min, yr_max)
+        html = render_game_page(display, slug_for_person, entries, game_years[game])
         with open(os.path.join(args.outdir, slug), "w") as f:
             f.write(html)
 
@@ -453,13 +482,17 @@ def main():
     with open(os.path.join(args.outdir, "allGames.html"), "w") as f:
         f.write(html)
 
+    print("Generating pictures page...")
+    html = render_pictures_page()
+    with open(os.path.join(args.outdir, "bashPictures.html"), "w") as f:
+        f.write(html)
+
     with open(os.path.join(args.outdir, "style.css"), "w") as f:
         f.write(STYLE_CSS)
 
     print(f"\nDone. {len(os.listdir(args.outdir))} files written to '{args.outdir}/'.")
     print(f"Links point at: {BASE_URL}")
-    print("Commit and push to publish. (bashPictures.html is not generated -- "
-          "keep your own copy in the output folder.)")
+    print("Commit and push to publish.")
 
 
 if __name__ == "__main__":
