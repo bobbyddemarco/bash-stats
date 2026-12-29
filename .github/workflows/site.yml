@@ -1,0 +1,53 @@
+# Checks the data on every pull request. When a change reaches main, also
+# rebuilds docs/ and publishes it.
+name: Build site
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-${{ github.ref }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 -m unittest discover tests
+      - run: python3 generate_bash_stats_site.py --outdir "$RUNNER_TEMP/site"
+
+  publish:
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - run: python3 generate_bash_stats_site.py
+      - name: Commit and publish if any page changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add docs
+          if git diff --cached --quiet; then
+            echo "Site is already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Rebuild site"
+          git push
+          # Pushes made by a workflow don't reliably start a Pages build.
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
