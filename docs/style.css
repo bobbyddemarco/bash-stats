@@ -7,6 +7,11 @@ nav.bash-nav ul { gap: 1.5rem; }
   nav.bash-nav li a { margin: 0; padding-inline: 0; }
   table td, table th { padding-inline: 0.5rem; }
 }
+#toConfirm:not(:empty) { border: 2px solid orange; border-radius: 0.5rem; padding: 0.75rem 1rem;
+  margin-bottom: 1.5rem; }
+#toConfirm p { margin-bottom: 0.5rem; }
+#toConfirm .confirm-buttons { display: flex; gap: 0.75rem; margin-bottom: 0.75rem; }
+#toConfirm button { margin: 0; padding: 0.5rem 1rem; }
 tr.top3 td { background: var(--pico-mark-background-color); }
 table td, table th { text-align: center; }
 table td:first-child, table th:first-child { text-align: left; }

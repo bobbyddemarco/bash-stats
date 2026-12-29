@@ -1,15 +1,15 @@
 // Demo storage: keeps everything in this browser only. The real version will
 // offer these same functions on top of a shared database.
 
-const KEY = "bashLiveDemo";
+const KEY = "bashLiveDemo2";
 const listeners = [];
 
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && s.entries && s.people && s.games) return s;
+    if (s && s.entries && s.games) return s;
   } catch { /* unreadable: start fresh */ }
-  return { entries: [], people: [], games: [] };
+  return { entries: [], games: [] };
 }
 
 function change(edit) {
@@ -26,9 +26,13 @@ export const store = {
   },
   addResult: (entry) => change((s) => s.entries.push(entry)),
   removeResult: (id) => change((s) => { s.entries = s.entries.filter((e) => e.id !== id); }),
-  addPerson: (name) => change((s) => s.people.push(name)),
+  // answer: {status: "confirmed" or "disputed", answeredBy, answerNote}
+  answerResult: (id, answer) => change((s) => {
+    const entry = s.entries.find((e) => e.id === id);
+    if (entry?.status === "unconfirmed") Object.assign(entry, answer);
+  }),
   addGame: (name) => change((s) => s.games.push(name)),
-  reset: () => change((s) => { s.entries = []; s.people = []; s.games = []; }),
+  reset: () => change((s) => { s.entries = []; s.games = []; }),
 };
 
 // Keep other tabs of this browser in step.

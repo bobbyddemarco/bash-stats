@@ -10,18 +10,16 @@ export function percent(wins, losses) {
   return p - low === 0.5 ? (low % 2 ? low + 1 : low) : Math.round(p);
 }
 
-// games: [{game, winners, losers}]
-// hiddenPeople / uncountedGames: Sets of names that are left out.
-export function rankings(games, hiddenPeople, uncountedGames, minGames) {
+// games: [{winners, losers, status}]. Disputed games don't count.
+export function rankings(games, minGames) {
   const totals = new Map();
   const add = (name, won) => {
-    if (hiddenPeople.has(name)) return;
     const t = totals.get(name) ?? { name, wins: 0, losses: 0 };
     won ? t.wins++ : t.losses++;
     totals.set(name, t);
   };
   for (const g of games) {
-    if (uncountedGames.has(g.game)) continue;
+    if (g.status === "disputed") continue;
     g.winners.forEach((n) => add(n, true));
     g.losers.forEach((n) => add(n, false));
   }
@@ -41,13 +39,22 @@ export function rankings(games, hiddenPeople, uncountedGames, minGames) {
 }
 
 // Returns a message to show, or "" if the result is fine to submit.
-export function resultProblem({ game, winners, losers, score }) {
+export function resultProblem({ game, winners, losers, score }, me) {
   if (!game) return "Pick a game.";
   if (!winners.length) return "Pick at least one winner.";
   if (!losers.length) return "Pick at least one loser.";
   if (winners.some((n) => losers.includes(n))) return "Someone is on both teams.";
+  if (!winners.includes(me) && !losers.includes(me)) {
+    return "You can only enter games you played in. Add yourself to a team, or have a player enter it.";
+  }
   if (score && !/^\d+(\s*-\s*\d+)+$/.test(score)) return "Score should look like 21-15.";
   return "";
+}
+
+// True if this person played, someone else entered it, and nobody has answered yet.
+export function needsAnswer(entry, me) {
+  return entry.status === "unconfirmed" && entry.by !== me
+    && [...entry.winners, ...entry.losers].includes(me);
 }
 
 // Finds the same result entered in the last 10 minutes, since both teams

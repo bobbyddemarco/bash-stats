@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { cleanName, likelyDuplicate, percent, rankings, resultProblem } from "../live/liveStats.js";
+import { cleanName, likelyDuplicate, needsAnswer, percent, rankings, resultProblem } from "../live/liveStats.js";
 
 const dir = process.env.SITE_DIR ?? "docs";
 
@@ -13,9 +13,7 @@ test("live rankings match the rankings page", () => {
   const shown = [...page.matchAll(/<td>([^<]*)<\/td><td><a [^>]*>([^<]*)<\/a><\/td><td>([^<]*)<\/td><td>(\d+)%/g)]
     .map(([, place, name, record, pct]) => [place === "&ndash;", name, record, Number(pct)]);
   const { ranked, unranked } = rankings(
-    site.results.map(([game, winners, losers]) => ({ game, winners, losers })),
-    new Set(site.people.filter((p) => !p.show).map((p) => p.name)),
-    new Set(site.games.filter((g) => !g.counts).map((g) => g.name)), site.minGames);
+    site.results.map(([, winners, losers]) => ({ winners, losers })), site.minGames);
   const row = (isUnranked) => (t) => [isUnranked, t.name, `${t.wins}-${t.losses}`, percent(t.wins, t.losses)];
   assert.ok(shown.length > 0);
   assert.deepEqual([...ranked.map(row(false)), ...unranked.map(row(true))], shown);
@@ -23,11 +21,24 @@ test("live rankings match the rankings page", () => {
 
 test("bad results are refused", () => {
   const good = { game: "Cornhole", winners: ["A"], losers: ["B"], score: "21-15" };
-  assert.equal(resultProblem(good), "");
-  assert.equal(resultProblem({ ...good, score: "" }), "");
+  assert.equal(resultProblem(good, "A"), "");
+  assert.equal(resultProblem({ ...good, score: "" }, "B"), "");
   for (const bad of [{ game: "" }, { winners: [] }, { losers: [] }, { losers: ["A"] }, { score: "7-Nov" }]) {
-    assert.notEqual(resultProblem({ ...good, ...bad }), "");
+    assert.notEqual(resultProblem({ ...good, ...bad }, "A"), "");
   }
+});
+
+test("only players can enter a game", () => {
+  const game = { game: "Cornhole", winners: ["A"], losers: ["B"], score: "" };
+  assert.match(resultProblem(game, "C"), /games you played in/);
+});
+
+test("other players are asked to confirm, and disputed games don't count", () => {
+  const entry = { by: "A", winners: ["A", "B"], losers: ["C"], status: "unconfirmed" };
+  assert.deepEqual(["A", "B", "C", "D"].map((n) => needsAnswer(entry, n)), [false, true, true, false]);
+  assert.equal(needsAnswer({ ...entry, status: "confirmed" }, "B"), false);
+  assert.equal(rankings([entry], 1).ranked.length, 3);
+  assert.equal(rankings([{ ...entry, status: "disputed" }], 1).ranked.length, 0);
 });
 
 test("the same result within 10 minutes is flagged", () => {

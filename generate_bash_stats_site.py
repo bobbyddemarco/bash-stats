@@ -32,8 +32,7 @@ HOW TO ADD THINGS:
     - New person: add a row to data/people.csv. "Show Stats" = no hides
       someone who only filled out teams (like Julie); their teammates
       still get full credit. "Page" is optional.
-    - New game/sport: add a row to data/game_types.csv. "Counts" = no
-      leaves it out of everyone's record (like Thumb Wrestle).
+    - New game/sport: add a row to data/game_types.csv.
       "Display Name" and "Page" are optional.
     - New photo album: add a line to PICTURES below.
 
@@ -112,9 +111,9 @@ def load_rows(csv_path):
         return list(csv.DictReader(f))
 
 
-def load_list(csv_path, flag, page_suffix):
+def load_list(csv_path, page_suffix):
     """Read people.csv or game_types.csv.
-    Returns {name: (display name, page filename, included?)}."""
+    Returns {name: (display name, page filename, show stats?)}."""
     result = {}
     pages = {"index.html", "bashStatsNames.html", "bashGamesSportsList.html",
              "allGames.html", "bashPictures.html", "live.html"}
@@ -122,16 +121,16 @@ def load_list(csv_path, flag, page_suffix):
         name = (r["Name"] or "").strip()
         if not name:
             continue
-        included = (r[flag] or "").strip().lower()
-        if included not in ("yes", "no"):
-            raise ValueError(f"{csv_path}: {name}: '{flag}' must be yes or no")
+        show = (r.get("Show Stats", "yes") or "").strip().lower()
+        if show not in ("yes", "no"):
+            raise ValueError(f"{csv_path}: {name}: 'Show Stats' must be yes or no")
         page = (r["Page"] or "").strip() or slugify_camel(name) + page_suffix
         if name in result:
             raise ValueError(f"{csv_path}: {name} is listed twice")
         if page in pages:
             raise ValueError(f"{csv_path}: {name}: page {page} is already used")
         pages.add(page)
-        result[name] = ((r.get("Display Name") or "").strip() or name, page, included == "yes")
+        result[name] = ((r.get("Display Name") or "").strip() or name, page, show == "yes")
     return result
 
 
@@ -173,7 +172,7 @@ def find_problems(rows, people, games):
     return problems
 
 
-def compute_stats(rows, people, games):
+def compute_stats(rows, people):
     """Returns (pg, person_total, game_person, person_years, game_years)."""
     pg = defaultdict(lambda: [0, 0])                      # (person, game) -> [W, L]
     person_total = defaultdict(lambda: [0, 0])             # person -> [W, L]
@@ -183,8 +182,6 @@ def compute_stats(rows, people, games):
 
     for r in rows:
         game = r["Game"].strip()
-        if not games[game][2]:
-            continue
         year = int(r["Year"])
         winners = team(r["Winning Team"])
         losers = team(r["Losing Team"])
@@ -247,9 +244,11 @@ PAGE_TEMPLATE = """<!DOCTYPE html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
   <link rel="stylesheet" href="{base}style.css">
+  <script type="module" src="{base}banner.js"></script>
 {head}</head>
 <body>
 {nav}
+  <div id="toConfirm" role="status"></div>
 {body}
   <footer>
     <small>Bobby's Summer Bash &middot; Est. {first_year} &middot; Stats Era Est. {stats_year}</small>  </footer>
@@ -444,13 +443,15 @@ def write_live_page(outdir, rows, people, games):
             f'  <script type="module" src="{BASE_URL}live.js"></script>\n')
     with open(os.path.join(outdir, "live.html"), "w") as f:
         f.write(render_page("Bash Stats — Enter a Result", body, head))
-    for name in ("live.css", "live.js", "liveStats.js", "demoStore.js"):
-        shutil.copyfile(os.path.join(LIVE_DIR, name), os.path.join(outdir, name))
+    for name in sorted(os.listdir(LIVE_DIR)):
+        if name.endswith((".css", ".js")):
+            shutil.copyfile(os.path.join(LIVE_DIR, name), os.path.join(outdir, name))
     data = {
         "minGames": MIN_RANKED_GAMES,
-        "people": [{"name": n, "show": p[2]} for n, p in people.items()],
-        "games": [{"name": n, "label": g[0], "counts": g[2]} for n, g in games.items()],
-        "results": [[r["Game"].strip(), team(r["Winning Team"]), team(r["Losing Team"])]
+        "people": [n for n, p in people.items() if p[2]],
+        "games": [{"name": n, "label": g[0]} for n, g in games.items()],
+        "results": [[r["Game"].strip()] + [[n for n in team(r[side]) if people[n][2]]
+                                           for side in ("Winning Team", "Losing Team")]
                     for r in rows],
     }
     with open(os.path.join(outdir, "liveData.json"), "w") as f:
@@ -466,6 +467,11 @@ nav.bash-nav ul { gap: 1.5rem; }
   nav.bash-nav li a { margin: 0; padding-inline: 0; }
   table td, table th { padding-inline: 0.5rem; }
 }
+#toConfirm:not(:empty) { border: 2px solid orange; border-radius: 0.5rem; padding: 0.75rem 1rem;
+  margin-bottom: 1.5rem; }
+#toConfirm p { margin-bottom: 0.5rem; }
+#toConfirm .confirm-buttons { display: flex; gap: 0.75rem; margin-bottom: 0.75rem; }
+#toConfirm button { margin: 0; padding: 0.5rem 1rem; }
 tr.top3 td { background: var(--pico-mark-background-color); }
 table td, table th { text-align: center; }
 table td:first-child, table th:first-child { text-align: left; }
@@ -483,8 +489,8 @@ def main():
     args = parser.parse_args()
 
     try:
-        people = load_list(os.path.join(DATA_DIR, "people.csv"), "Show Stats", "StatsAllTime.html")
-        games = load_list(os.path.join(DATA_DIR, "game_types.csv"), "Counts", ".html")
+        people = load_list(os.path.join(DATA_DIR, "people.csv"), "StatsAllTime.html")
+        games = load_list(os.path.join(DATA_DIR, "game_types.csv"), ".html")
     except ValueError as e:
         sys.exit(str(e))
     rows = load_rows(os.path.join(DATA_DIR, "games.csv"))
@@ -495,7 +501,7 @@ def main():
     if args.check:
         return
 
-    pg, person_total, game_person, person_years, game_years = compute_stats(rows, people, games)
+    pg, person_total, game_person, person_years, game_years = compute_stats(rows, people)
 
     os.makedirs(args.outdir, exist_ok=True)
 

@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
   <link rel="stylesheet" href="https://bobbyddemarco.github.io/bash-stats/style.css">
+  <script type="module" src="https://bobbyddemarco.github.io/bash-stats/banner.js"></script>
   <meta name="robots" content="noindex">
   <link rel="stylesheet" href="https://bobbyddemarco.github.io/bash-stats/live.css">
   <script type="module" src="https://bobbyddemarco.github.io/bash-stats/live.js"></script>
@@ -23,20 +24,22 @@
     </ul>
   </nav>
 
+  <div id="toConfirm" role="status"></div>
   <hgroup>
     <h1>Enter a result</h1>
     <p>Live entry preview</p>
   </hgroup>
 
   <p class="demo-note"><strong>This is a demo.</strong> What you enter stays on this device
-    and never touches the real stats. The party code is <strong>demo</strong>.</p>
+    and never touches the real stats. The party code is <strong>demo</strong>.
+    To see what other players see, tap "Not you?" and switch names.</p>
 
   <p id="loading">Loading... If this doesn't go away, refresh the page.</p>
 
   <div id="app" hidden>
     <article id="join">
       <form id="joinForm">
-        <label>Party code <input id="code" autocomplete="off" autocapitalize="none" required></label>
+        <label id="codeLabel">Party code <input id="code" autocomplete="off" autocapitalize="none" required></label>
         <label>Who are you? <select id="who"></select></label>
         <p id="joinMessage" role="alert"></p>
         <button type="submit">Join</button>
@@ -64,7 +67,7 @@
     <ul id="results"></ul>
 
     <h2>Live rankings</h2>
-    <p>All years plus anything entered here. A dash means not enough games to be ranked yet.</p>
+    <p>All years plus anything entered here. Disputed games don't count. A dash means not enough games to be ranked yet.</p>
     <table>
       <thead><tr><th>#</th><th>Name</th><th>Record</th><th>Win %</th></tr></thead>
       <tbody id="rankings"></tbody>
