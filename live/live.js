@@ -8,7 +8,7 @@ const ME_KEY = "bashMe";
 const JOINED_KEY = "bashJoined";
 const $ = (id) => document.getElementById(id);
 
-const site = await (await fetch(new URL("liveData.json", import.meta.url))).json();
+const site = await (await fetch(new URL("liveData.json", import.meta.url), { cache: "no-cache" })).json();
 const gameLabels = new Map(site.games.map((g) => [g.name, g.label]));
 const label = (game) => gameLabels.get(game) ?? game;
 
@@ -91,6 +91,7 @@ function draw() {
   $("code").required = !joined;
   $("enter").hidden = !me;
   $("latest").hidden = !me;
+  $("adminLink").hidden = localStorage.getItem("bashAdmin") === null;
   $("meName").textContent = me ?? "";
   fillSelect($("who"), allPeople, (n) => n, "Tap to choose");
   fillSelect($("game"), allGames(), label, "Tap to choose", "+ Add a new game");

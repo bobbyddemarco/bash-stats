@@ -8,7 +8,7 @@ import {
   collection, doc, initializeFirestore, onSnapshot, orderBy, persistentLocalCache,
   persistentMultipleTabManager, query, serverTimestamp, setDoc, updateDoc, where,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./firebaseConfig.js";
+import { firebaseConfig } from "./firebaseConfig.js?v=d72af881";
 
 const app = initializeApp(firebaseConfig);
 const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });

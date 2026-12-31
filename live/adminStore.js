@@ -18,7 +18,7 @@ const db = getFirestore(app);
 export const signIn = () => signInWithPopup(auth, new GoogleAuthProvider());
 export const leave = () => signOut(auth);
 
-// onChange gets {results, games, history} now and after every change, or null
+// onChange gets {email, results, games, history} now and after every change, or null
 // when signed out. onDenied is called if this account isn't the admin.
 export function watch(onChange, onDenied) {
   let stops = [];
@@ -26,7 +26,7 @@ export function watch(onChange, onDenied) {
     stops.forEach((stop) => stop());
     stops = [];
     if (!user) return onChange(null);
-    const state = {};
+    const state = { email: user.email };
     const listen = (name, source) => onSnapshot(source, (s) => {
       state[name] = s.docs.map((d) => ({ id: d.id, data: d.data() }));
       if (state.results && state.games && state.history) onChange(state);

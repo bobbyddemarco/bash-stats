@@ -1,14 +1,14 @@
-import { watchBanner } from "./banner.js";
-import { ask } from "./dialog.js";
-import { el, fillSelect, teamPicker } from "./form.js";
-import { cleanName, likelyDuplicate, percent, rankings, resultProblem } from "./liveStats.js";
-import * as store from "./store.js";
+import { watchBanner } from "./banner.js?v=d72af881";
+import { ask } from "./dialog.js?v=d72af881";
+import { el, fillSelect, teamPicker } from "./form.js?v=d72af881";
+import { cleanName, likelyDuplicate, percent, rankings, resultProblem } from "./liveStats.js?v=d72af881";
+import * as store from "./store.js?v=d72af881";
 
 const ME_KEY = "bashMe";
 const JOINED_KEY = "bashJoined";
 const $ = (id) => document.getElementById(id);
 
-const site = await (await fetch(new URL("liveData.json", import.meta.url))).json();
+const site = await (await fetch(new URL("liveData.json", import.meta.url), { cache: "no-cache" })).json();
 const gameLabels = new Map(site.games.map((g) => [g.name, g.label]));
 const label = (game) => gameLabels.get(game) ?? game;
 
@@ -91,6 +91,7 @@ function draw() {
   $("code").required = !joined;
   $("enter").hidden = !me;
   $("latest").hidden = !me;
+  $("adminLink").hidden = localStorage.getItem("bashAdmin") === null;
   $("meName").textContent = me ?? "";
   fillSelect($("who"), allPeople, (n) => n, "Tap to choose");
   fillSelect($("game"), allGames(), label, "Tap to choose", "+ Add a new game");
