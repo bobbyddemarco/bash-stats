@@ -1,7 +1,7 @@
 // On every page: if someone else entered a game you played in, ask you to
 // confirm it. Shows nothing to visitors who haven't joined.
-import { ask } from "./dialog.js?v=8dbbeac4";
-import { needsAnswer } from "./liveStats.js?v=8dbbeac4";
+import { ask } from "./dialog.js?v=817e7851";
+import { needsAnswer } from "./liveStats.js?v=817e7851";
 
 const SHOW_AT_ONCE = 2;
 let store;
@@ -58,7 +58,7 @@ export async function watchBanner() {
   const me = localStorage.getItem("bashMe");
   drawBanner(me, []);
   if (!me) return; // Don't load the database for ordinary visitors.
-  store = await import("./store.js?v=8dbbeac4");
+  store = await import("./store.js?v=817e7851");
   if (me !== localStorage.getItem("bashMe")) return;
   stopWatching();
   stopWatching = store.watchMine(me, (entries) => drawBanner(me, entries), () => {});

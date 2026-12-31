@@ -1,8 +1,8 @@
-import { watchBanner } from "./banner.js?v=8dbbeac4";
-import { ask } from "./dialog.js?v=8dbbeac4";
-import { drawRankings, el, fillSelect, teamPicker } from "./form.js?v=8dbbeac4";
-import { checkedBy, cleanName, likelyDuplicate, resultProblem } from "./liveStats.js?v=8dbbeac4";
-import * as store from "./store.js?v=8dbbeac4";
+import { watchBanner } from "./banner.js?v=817e7851";
+import { ask } from "./dialog.js?v=817e7851";
+import { drawRankings, el, fillSelect, teamPicker } from "./form.js?v=817e7851";
+import { checkedBy, cleanName, likelyDuplicate, resultProblem } from "./liveStats.js?v=817e7851";
+import * as store from "./store.js?v=817e7851";
 
 const ME_KEY = "bashMe";
 const JOINED_KEY = "bashJoined";
