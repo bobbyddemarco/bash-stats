@@ -25,7 +25,8 @@ WHAT IT PRODUCES (all in --outdir):
     - allGames.html         (raw, unfiltered table of every game ever played)
     - bashPictures.html     (links to each year's photo album, from PICTURES)
     - style.css             (shared stylesheet used by every page)
-    - live.html + helpers   (live entry page, built from live/; not in the menu)
+    - live.html, admin.html + helpers (live entry and its admin page, built
+                             from live/; not in the menu)
 
 HOW TO ADD THINGS:
     - New game results: add rows to data/games.csv.
@@ -116,7 +117,7 @@ def load_list(csv_path, page_suffix):
     Returns {name: (display name, page filename, show stats?)}."""
     result = {}
     pages = {"index.html", "bashStatsNames.html", "bashGamesSportsList.html",
-             "allGames.html", "bashPictures.html", "live.html"}
+             "allGames.html", "bashPictures.html", "live.html", "admin.html"}
     for r in load_rows(csv_path):
         name = (r["Name"] or "").strip()
         if not name:
@@ -434,15 +435,17 @@ def render_pictures_page():
     return render_page("Bash Stats — Pictures", body)
 
 
-def write_live_page(outdir, rows, people, games):
-    """Live entry page: its files from live/, plus the data it starts from."""
-    with open(os.path.join(LIVE_DIR, "live.html"), encoding="utf-8") as f:
-        body = f.read()
-    head = (f'  <meta name="robots" content="noindex">\n'
-            f'  <link rel="stylesheet" href="{BASE_URL}live.css">\n'
-            f'  <script type="module" src="{BASE_URL}live.js"></script>\n')
-    with open(os.path.join(outdir, "live.html"), "w") as f:
-        f.write(render_page("Bash Stats — Enter a Result", body, head))
+def write_live_pages(outdir, rows, people, games):
+    """Live entry and admin pages: their files from live/, plus the data they
+    start from."""
+    for name, title in (("live", "Enter a Result"), ("admin", "Admin")):
+        with open(os.path.join(LIVE_DIR, f"{name}.html"), encoding="utf-8") as f:
+            body = f.read()
+        head = (f'  <meta name="robots" content="noindex">\n'
+                f'  <link rel="stylesheet" href="{BASE_URL}live.css">\n'
+                f'  <script type="module" src="{BASE_URL}{name}.js"></script>\n')
+        with open(os.path.join(outdir, f"{name}.html"), "w") as f:
+            f.write(render_page(f"Bash Stats — {title}", body, head))
     for name in sorted(os.listdir(LIVE_DIR)):
         if name.endswith((".css", ".js")):
             shutil.copyfile(os.path.join(LIVE_DIR, name), os.path.join(outdir, name))
@@ -554,8 +557,8 @@ def main():
     with open(os.path.join(args.outdir, "bashPictures.html"), "w") as f:
         f.write(html)
 
-    print("Generating live entry page...")
-    write_live_page(args.outdir, rows, people, games)
+    print("Generating live entry pages...")
+    write_live_pages(args.outdir, rows, people, games)
 
     with open(os.path.join(args.outdir, "style.css"), "w") as f:
         f.write(STYLE_CSS)

@@ -9,6 +9,7 @@
 .tag.disputed { border-color: #a33a3a; }
 button.link { width: auto; margin: 0; padding: 0.25rem 0.5rem; background: none; border: none;
   color: var(--pico-primary); text-decoration: underline; font-size: 0.875rem; }
-#results { padding: 0; }
-#results li { list-style: none; padding: 0.6rem 0; border-bottom: 1px solid var(--pico-muted-border-color); }
+#results, .results { padding: 0; }
+#results li, .results li { list-style: none; padding: 0.6rem 0; border-bottom: 1px solid var(--pico-muted-border-color); }
 [hidden] { display: none !important; }
+button.full { width: 100%; }

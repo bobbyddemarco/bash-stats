@@ -88,6 +88,9 @@ test("members can add games but not change them", async () => {
 
 test("the admin can change anything; other Google accounts can't", async () => {
   await assertSucceeds(updateDoc(doc(google("admin@example.com"), "results/r1"), { score: "21-3" }));
+  await assertSucceeds(setDoc(doc(google("admin@example.com"), "history/h1"), { action: "Edited" }));
+  await assertFails(getDoc(doc(as("bobby"), "history/h1")));
+  await assertFails(setDoc(doc(as("bobby"), "history/h2"), { action: "Edited" }));
   await assertFails(updateDoc(doc(google("someone@example.com"), "results/r1"), { score: "21-3" }));
   const unverified = env.authenticatedContext("u", { email: "admin@example.com", email_verified: false });
   await assertFails(updateDoc(doc(unverified.firestore(), "results/r1"), { score: "21-3" }));

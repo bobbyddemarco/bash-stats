@@ -38,13 +38,14 @@ export function rankings(games, minGames) {
   };
 }
 
-// Returns a message to show, or "" if the result is fine to submit.
+// Returns a message to show, or "" if the result is fine to submit. "me" is the
+// person entering it; leave it out for the admin, who can enter any game.
 export function resultProblem({ game, winners, losers, score }, me) {
   if (!game) return "Pick a game.";
   if (!winners.length) return "Pick at least one winner.";
   if (!losers.length) return "Pick at least one loser.";
   if (winners.some((n) => losers.includes(n))) return "Someone is on both teams.";
-  if (!winners.includes(me) && !losers.includes(me)) {
+  if (me !== undefined && !winners.includes(me) && !losers.includes(me)) {
     return "You can only enter games you played in. Add yourself to a team, or have a player enter it.";
   }
   if (score && !/^\d+(\s*-\s*\d+)+$/.test(score)) return "Score should look like 21-15.";

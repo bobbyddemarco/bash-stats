@@ -31,6 +31,7 @@ test("bad results are refused", () => {
 test("only players can enter a game", () => {
   const game = { game: "Cornhole", winners: ["A"], losers: ["B"], score: "" };
   assert.match(resultProblem(game, "C"), /games you played in/);
+  assert.equal(resultProblem(game), ""); // the admin
 });
 
 test("other players are asked to confirm, and disputed games don't count", () => {

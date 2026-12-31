@@ -1,5 +1,6 @@
 import { watchBanner } from "./banner.js";
 import { ask } from "./dialog.js";
+import { el, fillSelect, teamPicker } from "./form.js";
 import { cleanName, likelyDuplicate, percent, rankings, resultProblem } from "./liveStats.js";
 import * as store from "./store.js";
 
@@ -15,21 +16,14 @@ let state = { entries: [], games: [] };
 let stopWatching = () => {};
 let me = localStorage.getItem(ME_KEY);
 if (!site.people.includes(me)) me = null;
-let winners = new Set();
-let losers = new Set();
 
 const refused = () => {
   $("message").textContent = "That last change wasn't accepted. Refresh the page and try again.";
 };
 
-function el(tag, props = {}, ...children) {
-  const e = Object.assign(document.createElement(tag), props);
-  e.append(...children);
-  return e;
-}
-
 const byText = (a, b) => a.localeCompare(b);
 const allPeople = [...site.people].sort(byText);
+const teams = teamPicker(allPeople);
 const allGames = () => [...site.games.map((g) => g.name), ...state.games]
   .sort((a, b) => byText(label(a), label(b)));
 
@@ -46,38 +40,6 @@ async function askForGame() {
   store.addGame(name).catch(refused);
   draw();
   return name;
-}
-
-function fillSelect(select, names, text, placeholder, addText) {
-  const chosen = select.value;
-  select.replaceChildren(
-    new Option(placeholder, ""),
-    ...names.map((n) => new Option(text(n), n)),
-    ...(addText ? [new Option(addText, "+new")] : []));
-  select.value = names.includes(chosen) ? chosen : "";
-}
-
-function drawTeam(box, mine, other) {
-  const chips = allPeople.map((name) => {
-    const chip = el("button", { type: "button", className: "chip", textContent: name });
-    chip.setAttribute("aria-pressed", mine.has(name));
-    chip.onclick = () => {
-      if (!mine.delete(name)) {
-        mine.add(name);
-        other.delete(name);
-      }
-      drawTeams();
-    };
-    return chip;
-  });
-  box.replaceChildren(...chips);
-}
-
-function drawTeams() {
-  drawTeam($("winners"), winners, losers);
-  drawTeam($("losers"), losers, winners);
-  $("winnerCount").textContent = winners.size ? `(${winners.size})` : "";
-  $("loserCount").textContent = losers.size ? `(${losers.size})` : "";
 }
 
 function drawResults() {
@@ -132,7 +94,6 @@ function draw() {
   $("meName").textContent = me ?? "";
   fillSelect($("who"), allPeople, (n) => n, "Tap to choose");
   fillSelect($("game"), allGames(), label, "Tap to choose", "+ Add a new game");
-  drawTeams();
   drawResults();
   drawRankings();
 }
@@ -164,8 +125,7 @@ function watch() {
 function leave() {
   me = null;
   localStorage.removeItem(ME_KEY);
-  winners = new Set();
-  losers = new Set();
+  teams.set();
   $("message").textContent = "";
   watch();
 }
@@ -209,8 +169,7 @@ $("resultForm").onsubmit = async (event) => {
   const result = {
     game: $("game").value,
     label: label($("game").value),
-    winners: [...winners],
-    losers: [...losers],
+    ...teams.get(),
     score: $("score").value.trim(),
     notes: $("notes").value.trim(),
   };
@@ -230,8 +189,7 @@ $("resultForm").onsubmit = async (event) => {
   }
 
   const two = (n) => String(n).padStart(2, "0");
-  winners = new Set();
-  losers = new Set();
+  teams.set();
   $("score").value = "";
   $("notes").value = "";
   store.addResult({
@@ -244,6 +202,7 @@ $("resultForm").onsubmit = async (event) => {
   $("message").textContent = "Saved! The rankings below are updated.";
 };
 
+teams.set();
 watch();
 $("loading").hidden = true;
 $("app").hidden = false;

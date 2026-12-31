@@ -1,5 +1,5 @@
 // The shared results database (Firebase). firestore.rules decides who can do
-// what; nothing here is secret, including the config below.
+// what.
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import {
   browserLocalPersistence, indexedDBLocalPersistence, initializeAuth, signInAnonymously,
@@ -8,15 +8,9 @@ import {
   collection, doc, initializeFirestore, onSnapshot, orderBy, persistentLocalCache,
   persistentMultipleTabManager, query, serverTimestamp, setDoc, updateDoc, where,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import { firebaseConfig } from "./firebaseConfig.js";
 
-const app = initializeApp({
-  apiKey: "AIzaSyDi1fOPPHlH_zDijedxxjtxpTo2SDnb8ng",
-  authDomain: "bash-stats.firebaseapp.com",
-  projectId: "bash-stats",
-  storageBucket: "bash-stats.firebasestorage.app",
-  messagingSenderId: "269375113683",
-  appId: "1:269375113683:web:42691ea8466c0415170726",
-});
+const app = initializeApp(firebaseConfig);
 const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
 // Keeps a copy on the phone, so entries made without signal are sent later.
 const db = initializeFirestore(app, {
