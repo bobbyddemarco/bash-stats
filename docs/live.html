@@ -27,12 +27,11 @@
   <div id="toConfirm" role="status"></div>
   <hgroup>
     <h1>Enter a result</h1>
-    <p>Live entry preview</p>
+    <p>Live entry</p>
   </hgroup>
 
-  <p class="demo-note"><strong>This is a demo.</strong> What you enter stays on this device
-    and never touches the real stats. The party code is <strong>demo</strong>.
-    To see what other players see, tap "Not you?" and switch names.</p>
+  <p class="test-note"><strong>Test period.</strong> Results here are shared with everyone who has
+    the party code, but they don't change the official stats yet.</p>
 
   <p id="loading">Loading... If this doesn't go away, refresh the page.</p>
 
@@ -42,7 +41,7 @@
         <label id="codeLabel">Party code <input id="code" autocomplete="off" autocapitalize="none" required></label>
         <label>Who are you? <select id="who"></select></label>
         <p id="joinMessage" role="alert"></p>
-        <button type="submit">Join</button>
+        <button type="submit" id="joinButton">Join</button>
       </form>
     </article>
 
@@ -63,8 +62,10 @@
       </form>
     </article>
 
-    <h2>Latest results</h2>
-    <ul id="results"></ul>
+    <section id="latest">
+      <h2>Latest results</h2>
+      <ul id="results"></ul>
+    </section>
 
     <h2>Live rankings</h2>
     <p>All years plus anything entered here. Disputed games don't count. A dash means not enough games to be ranked yet.</p>
@@ -72,8 +73,6 @@
       <thead><tr><th>#</th><th>Name</th><th>Record</th><th>Win %</th></tr></thead>
       <tbody id="rankings"></tbody>
     </table>
-
-    <button type="button" class="secondary outline" id="reset">Clear the demo</button>
   </div>
 
 

@@ -1,0 +1,103 @@
+// Access rules for the live results database.
+// Paste into Firebase console > Firestore Database > Rules, then Publish.
+//
+// Two settings live only in the database, never in this public repo, in the
+// document config/private:
+//   partyCode   what friends type to join
+//   adminEmail  the Google account that can change anything
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function settings() {
+      return get(/databases/$(db)/documents/config/private).data;
+    }
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.get('email_verified', false) == true
+        && request.auth.token.get('email', '').lower() == settings().adminEmail.lower();
+    }
+    function memberPath() {
+      return /databases/$(db)/documents/members/$(request.auth.uid);
+    }
+    function isMember() {
+      return request.auth != null && exists(memberPath());
+    }
+    function myName() {
+      return get(memberPath()).data.name;
+    }
+
+    match /{document=**} {
+      allow read, write: if isAdmin();
+    }
+
+    // Joining: one document per device, which must include the party code.
+    match /members/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'code'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 30
+        && request.resource.data.code.lower() == settings().partyCode.lower();
+    }
+
+    match /results/{id} {
+      allow read: if isMember();
+
+      // Only someone who played can enter a game, and only as unconfirmed.
+      allow create: if isMember() && validResult(request.resource.data);
+
+      function validResult(r) {
+        return r.keys().hasOnly(['game', 'label', 'winners', 'losers', 'players', 'score',
+                                 'notes', 'at', 'savedAt', 'year', 'time', 'by', 'uid', 'status'])
+          && r.uid == request.auth.uid
+          && r.by == myName()
+          && r.status == 'unconfirmed'
+          && r.savedAt == request.time
+          && r.game is string && r.game.size() > 0 && r.game.size() <= 40
+          && r.label is string && r.label.size() > 0 && r.label.size() <= 40
+          && r.winners is list && r.winners.size() > 0
+          && r.losers is list && r.losers.size() > 0
+          && r.players == r.winners.concat(r.losers)
+          && r.players.size() <= 30
+          && r.players.toSet().size() == r.players.size()
+          && r.by in r.players
+          && r.score is string && r.score.size() <= 40
+          && r.score.matches('([0-9]+( *- *[0-9]+)+)?')
+          && r.notes is string && r.notes.size() <= 120
+          && r.at is string && r.at.size() <= 30
+          && r.year is int && r.year >= 2026 && r.year < 2100
+          && r.time.matches('[0-2][0-9]:[0-5][0-9]');
+      }
+
+      // Another player confirms or disputes it, once.
+      allow update: if isMember()
+        && resource.data.status == 'unconfirmed'
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'answeredBy', 'answerNote'])
+        && request.resource.data.status in ['confirmed', 'disputed']
+        && request.resource.data.answeredBy == myName()
+        && request.resource.data.answerNote is string
+        && request.resource.data.answerNote.size() <= 120
+        && myName() in resource.data.players
+        && myName() != resource.data.by;
+
+      // Whoever entered it can take it back. It is only marked as removed, so
+      // the admin can still restore it.
+      allow update: if isMember()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status == 'removed';
+    }
+
+    // Games added on the spot.
+    match /games/{id} {
+      allow read: if isMember();
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['name'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 30;
+    }
+  }
+}

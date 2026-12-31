@@ -25,7 +25,7 @@ WHAT IT PRODUCES (all in --outdir):
     - allGames.html         (raw, unfiltered table of every game ever played)
     - bashPictures.html     (links to each year's photo album, from PICTURES)
     - style.css             (shared stylesheet used by every page)
-    - live.html + helpers   (live entry demo, built from live/; not in the menu)
+    - live.html + helpers   (live entry page, built from live/; not in the menu)
 
 HOW TO ADD THINGS:
     - New game results: add rows to data/games.csv.
