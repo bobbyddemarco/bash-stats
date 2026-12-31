@@ -10,7 +10,7 @@ export function percent(wins, losses) {
   return p - low === 0.5 ? (low % 2 ? low + 1 : low) : Math.round(p);
 }
 
-// games: [{winners, losers, status}]. Disputed games don't count.
+// games: [{winners, losers, status}]. Disputed and removed games don't count.
 export function rankings(games, minGames) {
   const totals = new Map();
   const add = (name, won) => {
@@ -19,7 +19,7 @@ export function rankings(games, minGames) {
     totals.set(name, t);
   };
   for (const g of games) {
-    if (g.status === "disputed") continue;
+    if (g.status === "disputed" || g.status === "removed") continue;
     g.winners.forEach((n) => add(n, true));
     g.losers.forEach((n) => add(n, false));
   }
@@ -56,6 +56,12 @@ export function resultProblem({ game, winners, losers, score }, me) {
 export function needsAnswer(entry, me) {
   return entry.status === "unconfirmed" && entry.by !== me
     && [...entry.winners, ...entry.losers].includes(me);
+}
+
+// Who checked a result, like "Confirmed by Tommy" or "Disputed by Erik".
+export function checkedBy({ status, answeredBy }) {
+  if (!answeredBy || !["confirmed", "disputed"].includes(status)) return "";
+  return `${status === "confirmed" ? "Confirmed" : "Disputed"} by ${answeredBy}`;
 }
 
 // Finds the same result entered in the last 10 minutes, since both teams

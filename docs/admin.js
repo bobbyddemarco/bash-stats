@@ -1,7 +1,7 @@
-import * as store from "./adminStore.js?v=d72af881";
-import { ask } from "./dialog.js?v=d72af881";
-import { el, fillSelect, teamPicker } from "./form.js?v=d72af881";
-import { resultProblem } from "./liveStats.js?v=d72af881";
+import * as store from "./adminStore.js?v=8dbbeac4";
+import { ask } from "./dialog.js?v=8dbbeac4";
+import { drawRankings, el, fillSelect, teamPicker } from "./form.js?v=8dbbeac4";
+import { checkedBy, resultProblem } from "./liveStats.js?v=8dbbeac4";
 
 const $ = (id) => document.getElementById(id);
 const site = await (await fetch(new URL("liveData.json", import.meta.url), { cache: "no-cache" })).json();
@@ -47,7 +47,7 @@ function resultItem({ id, data: r }) {
       textContent: [
         `${r.year} ${r.time}`,
         `Entered by ${r.by}`,
-        r.answeredBy && r.answeredBy !== "admin" && `Answered by ${r.answeredBy}`,
+        checkedBy(r),
         r.answerNote && `"${r.answerNote}"`,
         r.notes,
       ].filter(Boolean).join(" · "),
@@ -81,6 +81,7 @@ function draw() {
     fill(status, found.map(resultItem), "None.");
   }
   $("acceptAll").hidden = !state.results.some((r) => r.data.status === "unconfirmed");
+  drawRankings(site, state.results.map((r) => r.data));
   fill("history", state.history.map(historyItem), "None yet.");
 }
 
@@ -129,7 +130,10 @@ $("editForm").onsubmit = async (event) => {
   const after = accepted(before
     ? { ...before, ...fields }
     : { ...fields, at: new Date().toISOString(), by: "admin", answerNote: "" });
-  if (await save(before ? "Edited" : "Added", [{ id, before: before ?? null, after }])) closeEditor();
+  if (await save(before ? "Edited" : "Added", [{ id, before: before ?? null, after }])) {
+    closeEditor();
+    $("message").textContent = "Saved and marked as confirmed by admin.";
+  }
 };
 $("cancelEdit").onclick = closeEditor;
 $("addGame").onclick = () => openEditor({});
@@ -138,7 +142,7 @@ $("acceptAll").onclick = async () => {
   const found = state.results.filter((r) => r.data.status === "unconfirmed");
   const yes = await ask({
     title: `Accept ${found.length} unconfirmed ${found.length === 1 ? "game" : "games"}?`,
-    text: "They'll be marked as confirmed.", yes: "Accept them", no: "Not now",
+    text: "They'll be marked as confirmed by admin.", yes: "Accept them", no: "Not now",
   });
   if (yes !== null) save("Accepted", found.map(({ id, data }) => ({ id, before: data, after: accepted(data) })));
 };
