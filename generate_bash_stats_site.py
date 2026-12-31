@@ -49,10 +49,10 @@ TODO:
 
 import argparse
 import csv
+import hashlib
 import json
 import os
 import re
-import shutil
 import sys
 from collections import defaultdict
 from difflib import get_close_matches
@@ -244,8 +244,8 @@ PAGE_TEMPLATE = """<!DOCTYPE html>
   <title>{title}</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
-  <link rel="stylesheet" href="{base}style.css">
-  <script type="module" src="{base}banner.js"></script>
+  <link rel="stylesheet" href="{base}style.css?v={version}">
+  <script type="module" src="{base}banner.js?v={version}"></script>
 {head}</head>
 <body>
 {nav}
@@ -258,8 +258,20 @@ PAGE_TEMPLATE = """<!DOCTYPE html>
 """
 
 
+def site_version():
+    """Short code that changes whenever a script or stylesheet changes. It's
+    added to their links so browsers never mix new files with saved old ones."""
+    digest = hashlib.sha256(STYLE_CSS.encode())
+    for name in sorted(os.listdir(LIVE_DIR)):
+        if name.endswith((".css", ".js")):
+            with open(os.path.join(LIVE_DIR, name), "rb") as f:
+                digest.update(name.encode() + f.read())
+    return digest.hexdigest()[:8]
+
+
 def render_page(title, body_html, head=""):
     return PAGE_TEMPLATE.format(title=title, base=BASE_URL, nav=NAV_HTML, body=body_html, head=head,
+                                version=site_version(),
                                 first_year=FIRST_YEAR, stats_year=STATS_YEAR)
 
 
@@ -442,13 +454,18 @@ def write_live_pages(outdir, rows, people, games):
         with open(os.path.join(LIVE_DIR, f"{name}.html"), encoding="utf-8") as f:
             body = f.read()
         head = (f'  <meta name="robots" content="noindex">\n'
-                f'  <link rel="stylesheet" href="{BASE_URL}live.css">\n'
-                f'  <script type="module" src="{BASE_URL}{name}.js"></script>\n')
+                f'  <link rel="stylesheet" href="{BASE_URL}live.css?v={site_version()}">\n'
+                f'  <script type="module" src="{BASE_URL}{name}.js?v={site_version()}"></script>\n')
         with open(os.path.join(outdir, f"{name}.html"), "w") as f:
             f.write(render_page(f"Bash Stats — {title}", body, head))
     for name in sorted(os.listdir(LIVE_DIR)):
         if name.endswith((".css", ".js")):
-            shutil.copyfile(os.path.join(LIVE_DIR, name), os.path.join(outdir, name))
+            with open(os.path.join(LIVE_DIR, name), encoding="utf-8") as f:
+                text = f.read()
+            # The scripts load each other, so those links need the version too.
+            text = re.sub(r'"(\./\w+\.js)"', rf'"\1?v={site_version()}"', text)
+            with open(os.path.join(outdir, name), "w", encoding="utf-8") as f:
+                f.write(text)
     data = {
         "minGames": MIN_RANKED_GAMES,
         "people": [n for n, p in people.items() if p[2]],

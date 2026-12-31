@@ -64,5 +64,6 @@ export async function watchBanner() {
   stopWatching = store.watchMine(me, (entries) => drawBanner(me, entries), () => {});
 }
 
-// The live page starts it itself.
-if (!document.getElementById("joinForm")) watchBanner();
+// The live page starts it itself, and the admin page is for the admin, not
+// for whichever player this phone joined as.
+if (!document.getElementById("joinForm") && !document.getElementById("editForm")) watchBanner();

@@ -1,7 +1,7 @@
 // Checks the live page's rules, and that its rankings match the main site.
 // Build first, then: SITE_DIR=docs node --test tests/live.test.mjs
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { cleanName, likelyDuplicate, needsAnswer, percent, rankings, resultProblem } from "../live/liveStats.js";
 
@@ -17,6 +17,18 @@ test("live rankings match the rankings page", () => {
   const row = (isUnranked) => (t) => [isUnranked, t.name, `${t.wins}-${t.losses}`, percent(t.wins, t.losses)];
   assert.ok(shown.length > 0);
   assert.deepEqual([...ranked.map(row(false)), ...unranked.map(row(true))], shown);
+});
+
+test("every script link carries the same version, so old and new files never mix", () => {
+  const found = new Set();
+  for (const file of readdirSync(dir).filter((f) => /\.(html|js)$/.test(f))) {
+    const text = readFileSync(`${dir}/${file}`, "utf8");
+    for (const [link, version] of text.matchAll(/(?:"\.\/|bash-stats\/)\w+\.(?:js|css)(\?v=\w+)?"/g)) {
+      assert.ok(version, `${file}: ${link}`);
+      found.add(version);
+    }
+  }
+  assert.equal(found.size, 1);
 });
 
 test("bad results are refused", () => {

@@ -1,10 +1,10 @@
-import * as store from "./adminStore.js";
-import { ask } from "./dialog.js";
-import { el, fillSelect, teamPicker } from "./form.js";
-import { resultProblem } from "./liveStats.js";
+import * as store from "./adminStore.js?v=d72af881";
+import { ask } from "./dialog.js?v=d72af881";
+import { el, fillSelect, teamPicker } from "./form.js?v=d72af881";
+import { resultProblem } from "./liveStats.js?v=d72af881";
 
 const $ = (id) => document.getElementById(id);
-const site = await (await fetch(new URL("liveData.json", import.meta.url))).json();
+const site = await (await fetch(new URL("liveData.json", import.meta.url), { cache: "no-cache" })).json();
 const labels = new Map(site.games.map((g) => [g.name, g.label]));
 const label = (game) => labels.get(game) ?? game;
 const teams = teamPicker([...site.people].sort((a, b) => a.localeCompare(b)));
@@ -74,6 +74,7 @@ function draw() {
   $("signedOut").hidden = Boolean(state);
   $("admin").hidden = !state;
   if (!state) return;
+  $("email").textContent = state.email;
   for (const status of ["disputed", "unconfirmed", "confirmed", "removed"]) {
     const found = state.results.filter((r) => r.data.status === status);
     $(`${status}Count`).textContent = `(${found.length})`;
@@ -156,6 +157,9 @@ $("signOut").onclick = store.leave;
 let denied = false;
 store.watch((s) => {
   state = s;
+  // Lets the live page offer a link back here on this phone.
+  if (s) localStorage.setItem("bashAdmin", "yes");
+  else localStorage.removeItem("bashAdmin");
   if (s) denied = false;
   else closeEditor();
   draw();
