@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Bash Stats — Admin</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <link rel="stylesheet" href="https://bobbyddemarco.github.io/bash-stats/style.css">
+  <script type="module" src="https://bobbyddemarco.github.io/bash-stats/banner.js"></script>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="https://bobbyddemarco.github.io/bash-stats/live.css">
+  <script type="module" src="https://bobbyddemarco.github.io/bash-stats/admin.js"></script>
+</head>
+<body>
+  <nav class="bash-nav">
+    <ul>
+      <li><strong>Bobby's Summer Bash</strong></li>
+    </ul>
+    <ul>
+      <li><a href="https://bobbyddemarco.github.io/bash-stats/bashStatsNames.html">Overall Stats</a></li>
+      <li><a href="https://bobbyddemarco.github.io/bash-stats/bashGamesSportsList.html">Games / Sports</a></li>
+      <li><a href="https://bobbyddemarco.github.io/bash-stats/bashPictures.html">Pictures</a></li>
+      <li><a href="https://bobbyddemarco.github.io/bash-stats/allGames.html">All Games</a></li>
+    </ul>
+  </nav>
+
+  <div id="toConfirm" role="status"></div>
+  <hgroup>
+    <h1>Admin</h1>
+    <p>Fix live results</p>
+  </hgroup>
+
+  <p id="message" role="status"></p>
+
+  <article id="signedOut" hidden>
+    <p>Sign in with the admin Google account.</p>
+    <button type="button" id="signIn">Sign in with Google</button>
+  </article>
+
+  <div id="admin" hidden>
+    <p><button type="button" class="link" id="signOut">Sign out</button></p>
+
+    <article id="editor" hidden>
+      <form id="editForm">
+        <h2 id="editTitle"></h2>
+        <p id="editNote"></p>
+        <label>Game <select id="game"></select></label>
+        <p><strong>Who won?</strong> <span id="winnerCount"></span></p>
+        <div id="winners" class="chips" role="group" aria-label="Winners"></div>
+        <p><strong>Who lost?</strong> <span id="loserCount"></span></p>
+        <div id="losers" class="chips" role="group" aria-label="Losers"></div>
+        <label>Score, winner first (optional) <input id="score" autocomplete="off" maxlength="40"></label>
+        <label>Notes (optional) <input id="notes" autocomplete="off" maxlength="120"></label>
+        <div class="grid">
+          <label>Year <input id="year" type="number" min="2026" max="2099" required></label>
+          <label>Time <input id="time" type="time" required></label>
+        </div>
+        <p id="editMessage" role="alert"></p>
+        <button type="submit">Save</button>
+        <button type="button" class="secondary outline full" id="cancelEdit">Cancel</button>
+      </form>
+    </article>
+
+    <div id="lists">
+      <button type="button" id="addGame">Add a game</button>
+
+      <h2>Marked wrong <span id="disputedCount"></span></h2>
+      <p>These don't count until you fix or accept them.</p>
+      <ul id="disputed" class="results"></ul>
+
+      <h2>Unconfirmed <span id="unconfirmedCount"></span></h2>
+      <p>These count, but no other player has checked them.</p>
+      <ul id="unconfirmed" class="results"></ul>
+      <button type="button" class="secondary" id="acceptAll">Accept all unconfirmed</button>
+
+      <h2>Confirmed <span id="confirmedCount"></span></h2>
+      <ul id="confirmed" class="results"></ul>
+
+      <h2>Removed <span id="removedCount"></span></h2>
+      <ul id="removed" class="results"></ul>
+
+      <h2>Your recent changes</h2>
+      <ul id="history" class="results"></ul>
+    </div>
+  </div>
+
+
+  <footer>
+    <small>Bobby's Summer Bash &middot; Est. 2009 &middot; Stats Era Est. 2022</small>  </footer>
+</body>
+</html>
