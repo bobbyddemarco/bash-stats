@@ -147,29 +147,61 @@ $("acceptAll").onclick = async () => {
   if (yes !== null) save("Accepted", found.map(({ id, data }) => ({ id, before: data, after: accepted(data) })));
 };
 
+// Every step of signing in says what it's doing, so it can't fail silently.
+let slowTimer;
+function progress(text, ifSlow) {
+  clearTimeout(slowTimer);
+  $("message").textContent = text;
+  if (ifSlow) slowTimer = setTimeout(() => { $("message").textContent = ifSlow; }, 12000);
+}
+
+const SIGN_IN_PROBLEMS = {
+  "auth/popup-blocked": "Your browser blocked the Google window. Allow pop-ups for this site, then try again.",
+  "auth/popup-closed-by-user": "The Google window closed before sign-in finished. Please try again.",
+  "auth/cancelled-popup-request": "Another Google window was already open. Please use that one.",
+  "auth/network-request-failed": "Couldn't reach Google. Check your signal and try again.",
+};
+
 $("signIn").onclick = async () => {
-  $("message").textContent = "";
+  progress("Opening Google sign-in...",
+    "Still waiting for Google. If you don't see its window, check for a blocked pop-up or another tab, then try again.");
   try {
     await store.signIn();
   } catch (error) {
     console.error(error);
-    $("message").textContent = "Sign-in didn't finish. Please try again.";
+    progress(SIGN_IN_PROBLEMS[error.code] ?? `Sign-in didn't finish. Please try again. (${error.code ?? error.message})`);
   }
 };
 $("signOut").onclick = store.leave;
 
-let denied = false;
-store.watch((s) => {
-  state = s;
-  // Lets the live page offer a link back here on this phone.
-  if (s) localStorage.setItem("bashAdmin", "yes");
-  else localStorage.removeItem("bashAdmin");
-  if (s) denied = false;
-  else closeEditor();
-  draw();
-}, () => {
-  if (denied) return;
-  denied = true;
-  $("message").textContent = "That Google account isn't the admin. Check adminEmail in Firebase, or use another account.";
-  store.leave();
+let loading = false;
+store.watch({
+  onSignedIn(email) {
+    loading = true;
+    progress(`Signed in as ${email}. Loading games...`,
+      `Signed in as ${email}, but the games aren't loading. Check your signal and refresh the page.`);
+  },
+  onChange(s) {
+    state = s;
+    if (s) {
+      if (loading) progress("");
+      loading = false;
+      // Lets the live page offer a link back here on this phone.
+      localStorage.setItem("bashAdmin", "yes");
+    } else {
+      localStorage.removeItem("bashAdmin");
+      closeEditor();
+    }
+    draw();
+  },
+  onError(error, email) {
+    console.error(error);
+    loading = false;
+    if (error.code === "permission-denied") {
+      progress(`${email} isn't the admin account. It has to match adminEmail in Firebase exactly.`);
+      store.leave();
+    } else {
+      progress(`Lost touch with the database. Refresh the page to try again. (${error.code})`);
+    }
+  },
 });
