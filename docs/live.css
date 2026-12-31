@@ -1,4 +1,4 @@
-.demo-note { border-left: 4px solid orange; padding: 0.5rem 0.75rem; }
+.test-note { border-left: 4px solid orange; padding: 0.5rem 0.75rem; }
 .chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
 .chip { width: auto; margin: 0; padding: 0.5rem 0.8rem; background: transparent;
   color: inherit; border: 1px solid var(--pico-muted-border-color); }

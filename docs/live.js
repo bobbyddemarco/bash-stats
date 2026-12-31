@@ -1,22 +1,26 @@
-import { drawBanner } from "./banner.js";
+import { watchBanner } from "./banner.js";
 import { ask } from "./dialog.js";
 import { cleanName, likelyDuplicate, percent, rankings, resultProblem } from "./liveStats.js";
-import { store } from "./demoStore.js";
+import * as store from "./store.js";
 
-const DEMO_CODE = "demo"; // Not a secret: the real code will be checked by the database.
-const ME_KEY = "bashLiveMe";
-const JOINED_KEY = "bashLiveJoined";
+const ME_KEY = "bashMe";
+const JOINED_KEY = "bashJoined";
 const $ = (id) => document.getElementById(id);
 
 const site = await (await fetch(new URL("liveData.json", import.meta.url))).json();
 const gameLabels = new Map(site.games.map((g) => [g.name, g.label]));
 const label = (game) => gameLabels.get(game) ?? game;
 
-let state;
+let state = { entries: [], games: [] };
+let stopWatching = () => {};
 let me = localStorage.getItem(ME_KEY);
 if (!site.people.includes(me)) me = null;
 let winners = new Set();
 let losers = new Set();
+
+const refused = () => {
+  $("message").textContent = "That last change wasn't accepted. Refresh the page and try again.";
+};
 
 function el(tag, props = {}, ...children) {
   const e = Object.assign(document.createElement(tag), props);
@@ -38,7 +42,9 @@ async function askForGame() {
   if (!name) return "";
   const match = allGames().find((n) => [n, label(n)].some((x) => x.toLowerCase() === name.toLowerCase()));
   if (match) return match;
-  store.addGame(name);
+  state.games = [...state.games, name];
+  store.addGame(name).catch(refused);
+  draw();
   return name;
 }
 
@@ -78,7 +84,8 @@ function drawResults() {
   const items = [...state.entries].reverse().map((e) => {
     const item = el("li", {},
       el("strong", { textContent: label(e.game) }), ` · ${e.time} `,
-      el("span", { className: `tag ${e.status}`, textContent: e.status }), el("br"),
+      el("span", { className: `tag ${e.status}`, textContent: e.status }),
+      e.waiting ? " waiting for signal" : "", el("br"),
       `${e.winners.join(", ")} beat ${e.losers.join(", ")}${e.score ? ` (${e.score})` : ""}`, el("br"),
       el("small", { textContent: [
         `Entered by ${e.by}`,
@@ -93,7 +100,7 @@ function drawResults() {
           title: "Remove this result?", text: "It will be taken out of the rankings.",
           yes: "Remove it", no: "Keep it",
         });
-        if (yes !== null) store.removeResult(e.id);
+        if (yes !== null) store.removeResult(e.id).catch(refused);
       };
       item.append(" ", remove);
     }
@@ -121,13 +128,13 @@ function draw() {
   $("codeLabel").hidden = joined;
   $("code").required = !joined;
   $("enter").hidden = !me;
+  $("latest").hidden = !me;
   $("meName").textContent = me ?? "";
   fillSelect($("who"), allPeople, (n) => n, "Tap to choose");
   fillSelect($("game"), allGames(), label, "Tap to choose", "+ Add a new game");
   drawTeams();
   drawResults();
   drawRankings();
-  drawBanner();
 }
 
 $("game").onchange = async () => {
@@ -136,31 +143,66 @@ $("game").onchange = async () => {
   $("game").value = await askForGame();
 };
 
-$("joinForm").onsubmit = (event) => {
-  event.preventDefault();
-  if ($("code").required && $("code").value.trim().toLowerCase() !== DEMO_CODE) {
-    $("joinMessage").textContent = `That code isn't right. For this demo, it's "${DEMO_CODE}".`;
-    return;
-  }
-  if (!$("who").value) {
-    $("joinMessage").textContent = "Pick your name.";
-    return;
-  }
-  $("joinMessage").textContent = "";
-  me = $("who").value;
-  localStorage.setItem(ME_KEY, me);
-  localStorage.setItem(JOINED_KEY, "yes");
+// Follows the shared results while someone is joined.
+function watch() {
+  stopWatching();
+  watchBanner();
+  state = { entries: [], games: [] };
   draw();
-};
+  if (!me) return;
+  stopWatching = store.watchAll((s) => {
+    state = { ...s };
+    draw();
+  }, () => {
+    // This phone isn't (or is no longer) on the list, so ask for the code again.
+    localStorage.removeItem(JOINED_KEY);
+    leave();
+    $("joinMessage").textContent = "Please enter the party code to join.";
+  });
+}
 
-$("switch").onclick = () => {
+function leave() {
   me = null;
   localStorage.removeItem(ME_KEY);
   winners = new Set();
   losers = new Set();
   $("message").textContent = "";
-  draw();
+  watch();
+}
+
+$("joinForm").onsubmit = async (event) => {
+  event.preventDefault();
+  const name = $("who").value;
+  if (!name) {
+    $("joinMessage").textContent = "Pick your name.";
+    return;
+  }
+  const needsCode = $("code").required;
+  $("joinMessage").textContent = "Joining...";
+  $("joinButton").disabled = true;
+  try {
+    await store.join(name, needsCode ? $("code").value.trim() : undefined);
+  } catch (error) {
+    if (error.code === "permission-denied" || error.code === "not-found") {
+      $("joinMessage").textContent = needsCode ? "That party code isn't right." : "Please enter the party code.";
+      localStorage.removeItem(JOINED_KEY);
+      draw();
+    } else {
+      console.error(error);
+      $("joinMessage").textContent = "Couldn't connect. Check your signal and try again.";
+    }
+    return;
+  } finally {
+    $("joinButton").disabled = false;
+  }
+  $("joinMessage").textContent = "";
+  me = name;
+  localStorage.setItem(ME_KEY, me);
+  localStorage.setItem(JOINED_KEY, "yes");
+  watch();
 };
+
+$("switch").onclick = leave;
 
 $("resultForm").onsubmit = async (event) => {
   event.preventDefault();
@@ -194,34 +236,14 @@ $("resultForm").onsubmit = async (event) => {
   $("notes").value = "";
   store.addResult({
     ...result,
-    id: crypto.randomUUID(),
     at: now.toISOString(),
     year: now.getFullYear(),
     time: `${two(now.getHours())}:${two(now.getMinutes())}`,
     by: me,
-    status: "unconfirmed",
-  });
+  }).catch(refused);
   $("message").textContent = "Saved! The rankings below are updated.";
 };
 
-$("reset").onclick = async () => {
-  const yes = await ask({
-    title: "Clear the demo?", text: "This removes everything entered on this device. The real stats aren't affected.",
-    yes: "Clear it", no: "Keep it",
-  });
-  if (yes === null) return;
-  me = null;
-  localStorage.removeItem(ME_KEY);
-  localStorage.removeItem(JOINED_KEY);
-  winners = new Set();
-  losers = new Set();
-  $("message").textContent = "";
-  store.reset();
-};
-
-store.subscribe((s) => {
-  state = s;
-  draw();
-});
+watch();
 $("loading").hidden = true;
 $("app").hidden = false;
