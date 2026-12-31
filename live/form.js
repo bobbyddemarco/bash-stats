@@ -1,4 +1,5 @@
 // Pieces shared by the live entry page and the admin page.
+import { percent, rankings } from "./liveStats.js";
 
 export function el(tag, props = {}, ...children) {
   const e = Object.assign(document.createElement(tag), props);
@@ -50,4 +51,18 @@ export function teamPicker(people) {
       draw();
     },
   };
+}
+
+// Fills the rankings table: every past year plus these live results.
+export function drawRankings(site, entries) {
+  const past = site.results.map(([, winners, losers]) => ({ winners, losers }));
+  const { ranked, unranked } = rankings([...past, ...entries], site.minGames);
+  const medals = ["🥇", "🥈", "🥉"];
+  const row = (t, place) => el("tr", {},
+    el("td", { textContent: place }), el("td", { textContent: t.name }),
+    el("td", { textContent: `${t.wins}-${t.losses}` }),
+    el("td", { textContent: `${percent(t.wins, t.losses)}%` }));
+  document.getElementById("rankings").replaceChildren(
+    ...ranked.map((t, i) => row(t, medals[i] ?? i + 1)),
+    ...unranked.map((t) => row(t, "–")));
 }

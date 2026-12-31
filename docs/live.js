@@ -1,8 +1,8 @@
-import { watchBanner } from "./banner.js?v=d72af881";
-import { ask } from "./dialog.js?v=d72af881";
-import { el, fillSelect, teamPicker } from "./form.js?v=d72af881";
-import { cleanName, likelyDuplicate, percent, rankings, resultProblem } from "./liveStats.js?v=d72af881";
-import * as store from "./store.js?v=d72af881";
+import { watchBanner } from "./banner.js?v=8dbbeac4";
+import { ask } from "./dialog.js?v=8dbbeac4";
+import { drawRankings, el, fillSelect, teamPicker } from "./form.js?v=8dbbeac4";
+import { checkedBy, cleanName, likelyDuplicate, resultProblem } from "./liveStats.js?v=8dbbeac4";
+import * as store from "./store.js?v=8dbbeac4";
 
 const ME_KEY = "bashMe";
 const JOINED_KEY = "bashJoined";
@@ -51,7 +51,7 @@ function drawResults() {
       `${e.winners.join(", ")} beat ${e.losers.join(", ")}${e.score ? ` (${e.score})` : ""}`, el("br"),
       el("small", { textContent: [
         `Entered by ${e.by}`,
-        e.answeredBy && `${e.status} by ${e.answeredBy}`,
+        checkedBy(e),
         e.answerNote && `"${e.answerNote}"`,
         e.notes,
       ].filter(Boolean).join(" · ") }));
@@ -71,19 +71,6 @@ function drawResults() {
   $("results").replaceChildren(...(items.length ? items : [el("li", { textContent: "Nothing yet." })]));
 }
 
-function drawRankings() {
-  const past = site.results.map(([, w, l]) => ({ winners: w, losers: l }));
-  const { ranked, unranked } = rankings([...past, ...state.entries], site.minGames);
-  const medals = ["🥇", "🥈", "🥉"];
-  const row = (t, place) => el("tr", {},
-    el("td", { textContent: place }), el("td", { textContent: t.name }),
-    el("td", { textContent: `${t.wins}-${t.losses}` }),
-    el("td", { textContent: `${percent(t.wins, t.losses)}%` }));
-  $("rankings").replaceChildren(
-    ...ranked.map((t, i) => row(t, medals[i] ?? i + 1)),
-    ...unranked.map((t) => row(t, "–")));
-}
-
 function draw() {
   $("join").hidden = Boolean(me);
   const joined = localStorage.getItem(JOINED_KEY) !== null;
@@ -96,7 +83,7 @@ function draw() {
   fillSelect($("who"), allPeople, (n) => n, "Tap to choose");
   fillSelect($("game"), allGames(), label, "Tap to choose", "+ Add a new game");
   drawResults();
-  drawRankings();
+  drawRankings(site, state.entries);
 }
 
 $("game").onchange = async () => {

@@ -52,6 +52,7 @@ test("other players are asked to confirm, and disputed games don't count", () =>
   assert.equal(needsAnswer({ ...entry, status: "confirmed" }, "B"), false);
   assert.equal(rankings([entry], 1).ranked.length, 3);
   assert.equal(rankings([{ ...entry, status: "disputed" }], 1).ranked.length, 0);
+  assert.equal(rankings([{ ...entry, status: "removed" }], 1).ranked.length, 0);
 });
 
 test("the same result within 10 minutes is flagged", () => {

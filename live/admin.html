@@ -30,6 +30,7 @@
           <label>Time <input id="time" type="time" required></label>
         </div>
         <p id="editMessage" role="alert"></p>
+        <p><small>Saving marks the game as confirmed by admin.</small></p>
         <button type="submit">Save</button>
         <button type="button" class="secondary outline full" id="cancelEdit">Cancel</button>
       </form>
@@ -55,6 +56,13 @@
 
       <h2>Your recent changes</h2>
       <ul id="history" class="results"></ul>
+
+      <h2>Live rankings</h2>
+      <p>All years plus the live results above. Games marked wrong or removed don't count.</p>
+      <table>
+        <thead><tr><th>#</th><th>Name</th><th>Record</th><th>Win %</th></tr></thead>
+        <tbody id="rankings"></tbody>
+      </table>
     </div>
   </div>
 
