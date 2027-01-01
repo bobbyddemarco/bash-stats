@@ -1,8 +1,8 @@
-import { watchBanner } from "./banner.js?v=817e7851";
-import { ask } from "./dialog.js?v=817e7851";
-import { drawRankings, el, fillSelect, teamPicker } from "./form.js?v=817e7851";
-import { checkedBy, cleanName, likelyDuplicate, resultProblem } from "./liveStats.js?v=817e7851";
-import * as store from "./store.js?v=817e7851";
+import { watchBanner } from "./banner.js?v=13757041";
+import { ask } from "./dialog.js?v=13757041";
+import { drawRankings, el, fillSelect, teamPicker } from "./form.js?v=13757041";
+import { checkedBy, cleanName, likelyDuplicate, notOfficial, resultProblem } from "./liveStats.js?v=13757041";
+import * as store from "./store.js?v=13757041";
 
 const ME_KEY = "bashMe";
 const JOINED_KEY = "bashJoined";
@@ -100,7 +100,7 @@ function watch() {
   draw();
   if (!me) return;
   stopWatching = store.watchAll((s) => {
-    state = { ...s };
+    state = { ...s, entries: notOfficial(s.entries, site.official) };
     draw();
   }, () => {
     // This phone isn't (or is no longer) on the list, so ask for the code again.

@@ -1,5 +1,5 @@
 // Pieces shared by the live entry page and the admin page.
-import { percent, rankings } from "./liveStats.js?v=817e7851";
+import { percent, rankings } from "./liveStats.js?v=13757041";
 
 export function el(tag, props = {}, ...children) {
   const e = Object.assign(document.createElement(tag), props);
