@@ -58,6 +58,25 @@ export function needsAnswer(entry, me) {
     && [...entry.winners, ...entry.losers].includes(me);
 }
 
+// Leaves out results already copied into the official games file.
+export function notOfficial(entries, official) {
+  return entries.filter((e) => !official.includes(e.id));
+}
+
+// The rows to add to data/games.csv, oldest first. Only results that count.
+export function toCsv(entries) {
+  const cell = (value) => {
+    const text = String(value ?? "").replace(/\s+/g, " ");
+    return /[",]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  const rows = entries
+    .filter((e) => e.status === "confirmed" || e.status === "unconfirmed")
+    .sort((a, b) => (a.at < b.at ? -1 : 1))
+    .map((e) => [e.year, e.time, e.game, e.winners.join(", "), e.losers.join(", "), e.score, e.notes, e.id]);
+  return [["Year", "Time", "Game", "Winning Team", "Losing Team", "Score", "Notes", "Live ID"], ...rows]
+    .map((r) => `${r.map(cell).join(",")}\r\n`).join("");
+}
+
 // Who checked a result, like "Confirmed by Tommy" or "Disputed by Erik".
 export function checkedBy({ status, answeredBy }) {
   if (!answeredBy || !["confirmed", "disputed"].includes(status)) return "";

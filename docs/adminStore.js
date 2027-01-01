@@ -7,7 +7,7 @@ import {
 import {
   collection, doc, getFirestore, limit, onSnapshot, orderBy, query, serverTimestamp, writeBatch,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./firebaseConfig.js?v=817e7851";
+import { firebaseConfig } from "./firebaseConfig.js?v=13757041";
 
 // Named, so signing in here doesn't replace this phone's own sign-in on the
 // live page.

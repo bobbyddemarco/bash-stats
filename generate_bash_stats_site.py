@@ -29,7 +29,10 @@ WHAT IT PRODUCES (all in --outdir):
                              from live/; not in the menu)
 
 HOW TO ADD THINGS:
-    - New game results: add rows to data/games.csv.
+    - New game results: add rows to data/games.csv. Results from the live
+      page come from "Download results" on the admin page; keep their
+      "Live ID", which stops the live pages from counting them twice.
+      Leave it blank for games typed in by hand.
     - New person: add a row to data/people.csv. "Show Stats" = no hides
       someone who only filled out teams (like Julie); their teammates
       still get full credit. "Page" is optional.
@@ -142,6 +145,7 @@ def team(value):
 def find_problems(rows, people, games):
     """Return a list of plain-English problems found in the games data."""
     problems = []
+    live_ids = set()
 
     def check_known(where, name, known, filename):
         if name not in known:
@@ -168,6 +172,10 @@ def find_problems(rows, people, games):
             check_known(where, name, people, "people.csv")
         for name in sorted({n for n in winners + losers if (winners + losers).count(n) > 1}):
             problems.append(f"{where}: {name!r} is listed more than once")
+        live_id = (r.get("Live ID") or "").strip()
+        if live_id and live_id in live_ids:
+            problems.append(f"{where}: this live result is already in the file")
+        live_ids.add(live_id)
         if None in r:
             problems.append(f"{where}: too many columns")
     return problems
@@ -473,6 +481,8 @@ def write_live_pages(outdir, rows, people, games):
         "results": [[r["Game"].strip()] + [[n for n in team(r[side]) if people[n][2]]
                                            for side in ("Winning Team", "Losing Team")]
                     for r in rows],
+        # Live results that are official now, so the live pages skip them.
+        "official": [r["Live ID"].strip() for r in rows if (r.get("Live ID") or "").strip()],
     }
     with open(os.path.join(outdir, "liveData.json"), "w") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))

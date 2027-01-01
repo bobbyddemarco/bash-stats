@@ -1,7 +1,7 @@
 import { watchBanner } from "./banner.js";
 import { ask } from "./dialog.js";
 import { drawRankings, el, fillSelect, teamPicker } from "./form.js";
-import { checkedBy, cleanName, likelyDuplicate, resultProblem } from "./liveStats.js";
+import { checkedBy, cleanName, likelyDuplicate, notOfficial, resultProblem } from "./liveStats.js";
 import * as store from "./store.js";
 
 const ME_KEY = "bashMe";
@@ -100,7 +100,7 @@ function watch() {
   draw();
   if (!me) return;
   stopWatching = store.watchAll((s) => {
-    state = { ...s };
+    state = { ...s, entries: notOfficial(s.entries, site.official) };
     draw();
   }, () => {
     // This phone isn't (or is no longer) on the list, so ask for the code again.

@@ -41,6 +41,12 @@ class FindProblems(unittest.TestCase):
                 self.assertIn(expected, found[0])
 
 
+    def test_live_result_added_twice(self):
+        found = site.find_problems([row(**{"Live ID": "abc"})] * 2, PEOPLE, GAMES)
+        self.assertEqual(found, ["games.csv row 3: this live result is already in the file"])
+        self.assertEqual(site.find_problems([row(**{"Live ID": ""})] * 2, PEOPLE, GAMES), [])
+
+
 class ComputeStats(unittest.TestCase):
     def test_hidden_people(self):
         rows = [row(**{"Winning Team": "Bobby, Julie"})]

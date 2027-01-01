@@ -1,7 +1,7 @@
 // On every page: if someone else entered a game you played in, ask you to
 // confirm it. Shows nothing to visitors who haven't joined.
 import { ask } from "./dialog.js";
-import { needsAnswer } from "./liveStats.js";
+import { needsAnswer, notOfficial } from "./liveStats.js";
 
 const SHOW_AT_ONCE = 2;
 let store;
@@ -58,10 +58,14 @@ export async function watchBanner() {
   const me = localStorage.getItem("bashMe");
   drawBanner(me, []);
   if (!me) return; // Don't load the database for ordinary visitors.
-  store = await import("./store.js");
+  const [loaded, site] = await Promise.all([
+    import("./store.js"),
+    fetch(new URL("liveData.json", import.meta.url), { cache: "no-cache" }).then((r) => r.json()),
+  ]);
+  store = loaded;
   if (me !== localStorage.getItem("bashMe")) return;
   stopWatching();
-  stopWatching = store.watchMine(me, (entries) => drawBanner(me, entries), () => {});
+  stopWatching = store.watchMine(me, (entries) => drawBanner(me, notOfficial(entries, site.official)), () => {});
 }
 
 // The live page starts it itself, and the admin page is for the admin, not

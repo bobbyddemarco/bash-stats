@@ -5,11 +5,11 @@
   <title>Bash Stats — Admin</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
-  <link rel="stylesheet" href="https://bobbyddemarco.github.io/bash-stats/style.css?v=817e7851">
-  <script type="module" src="https://bobbyddemarco.github.io/bash-stats/banner.js?v=817e7851"></script>
+  <link rel="stylesheet" href="https://bobbyddemarco.github.io/bash-stats/style.css?v=13757041">
+  <script type="module" src="https://bobbyddemarco.github.io/bash-stats/banner.js?v=13757041"></script>
   <meta name="robots" content="noindex">
-  <link rel="stylesheet" href="https://bobbyddemarco.github.io/bash-stats/live.css?v=817e7851">
-  <script type="module" src="https://bobbyddemarco.github.io/bash-stats/admin.js?v=817e7851"></script>
+  <link rel="stylesheet" href="https://bobbyddemarco.github.io/bash-stats/live.css?v=13757041">
+  <script type="module" src="https://bobbyddemarco.github.io/bash-stats/admin.js?v=13757041"></script>
 </head>
 <body>
   <nav class="bash-nav">
@@ -83,6 +83,12 @@
 
       <h2>Your recent changes</h2>
       <ul id="history" class="results"></ul>
+
+      <h2>Add to the official stats</h2>
+      <p>After the party, download the results and send the file to Claude to check and publish.
+        Don't open and save it in Excel first, since that can turn scores into dates.</p>
+      <button type="button" class="secondary" id="download">Download results</button>
+      <p id="downloadMessage" role="status"></p>
 
       <h2>Live rankings</h2>
       <p>All years plus the live results above. Games marked wrong or removed don't count.</p>

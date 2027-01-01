@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { cleanName, likelyDuplicate, needsAnswer, percent, rankings, resultProblem } from "../live/liveStats.js";
+import { cleanName, likelyDuplicate, needsAnswer, notOfficial, percent, rankings, resultProblem, toCsv } from "../live/liveStats.js";
 
 const dir = process.env.SITE_DIR ?? "docs";
 
@@ -53,6 +53,24 @@ test("other players are asked to confirm, and disputed games don't count", () =>
   assert.equal(rankings([entry], 1).ranked.length, 3);
   assert.equal(rankings([{ ...entry, status: "disputed" }], 1).ranked.length, 0);
   assert.equal(rankings([{ ...entry, status: "removed" }], 1).ranked.length, 0);
+});
+
+test("downloads only results that count, oldest first, safely quoted", () => {
+  const entry = (id, at, status, more = {}) => ({
+    id, at, status, year: 2027, time: "14:05", game: "Kan Jam", winners: ["A", "B"], losers: ["C"],
+    score: "21-7", notes: "", ...more,
+  });
+  const lines = toCsv([
+    entry("late", "2", "unconfirmed", { notes: 'He said "no", twice' }), entry("early", "1", "confirmed"),
+    entry("x", "3", "disputed"), entry("y", "4", "removed"),
+  ]).split("\r\n");
+  assert.deepEqual(lines, [
+    "Year,Time,Game,Winning Team,Losing Team,Score,Notes,Live ID",
+    '2027,14:05,Kan Jam,"A, B",C,21-7,,early',
+    '2027,14:05,Kan Jam,"A, B",C,21-7,"He said ""no"", twice",late',
+    "",
+  ]);
+  assert.deepEqual(notOfficial([{ id: "a" }, { id: "b" }], ["a"]), [{ id: "b" }]);
 });
 
 test("the same result within 10 minutes is flagged", () => {

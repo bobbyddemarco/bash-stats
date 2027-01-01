@@ -1,7 +1,7 @@
-import * as store from "./adminStore.js?v=817e7851";
-import { ask } from "./dialog.js?v=817e7851";
-import { drawRankings, el, fillSelect, teamPicker } from "./form.js?v=817e7851";
-import { checkedBy, resultProblem } from "./liveStats.js?v=817e7851";
+import * as store from "./adminStore.js?v=13757041";
+import { ask } from "./dialog.js?v=13757041";
+import { drawRankings, el, fillSelect, teamPicker } from "./form.js?v=13757041";
+import { checkedBy, notOfficial, resultProblem, toCsv } from "./liveStats.js?v=13757041";
 
 const $ = (id) => document.getElementById(id);
 const site = await (await fetch(new URL("liveData.json", import.meta.url), { cache: "no-cache" })).json();
@@ -147,6 +147,29 @@ $("acceptAll").onclick = async () => {
   if (yes !== null) save("Accepted", found.map(({ id, data }) => ({ id, before: data, after: accepted(data) })));
 };
 
+$("download").onclick = async () => {
+  const entries = state.results.map(({ id, data }) => ({ ...data, id }));
+  const count = (status) => entries.filter((e) => e.status === status).length;
+  const games = (n) => `${n} ${n === 1 ? "game" : "games"}`;
+  const ready = count("confirmed") + count("unconfirmed");
+  if (!ready) {
+    $("downloadMessage").textContent = "There are no results to download.";
+    return;
+  }
+  const left = [
+    count("disputed") && `${games(count("disputed"))} marked wrong will be left out until you fix or accept them.`,
+    count("unconfirmed") && `${games(count("unconfirmed"))} nobody has confirmed will be included.`,
+  ].filter(Boolean).join(" ");
+  if (left && await ask({ title: `Download ${games(ready)}?`, text: left, yes: "Download", no: "Go back" }) === null) return;
+  const link = el("a", {
+    href: URL.createObjectURL(new Blob([toCsv(entries)], { type: "text/csv" })),
+    download: `bash-live-results-${new Date().toISOString().slice(0, 10)}.csv`,
+  });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  $("downloadMessage").textContent = `Downloaded ${games(ready)}.`;
+};
+
 // Every step of signing in says what it's doing, so it can't fail silently.
 let slowTimer;
 function progress(text, ifSlow) {
@@ -182,7 +205,7 @@ store.watch({
       `Signed in as ${email}, but the games aren't loading. Check your signal and refresh the page.`);
   },
   onChange(s) {
-    state = s;
+    state = s && { ...s, results: notOfficial(s.results, site.official) };
     if (s) {
       if (loading) progress("");
       loading = false;
